@@ -1,10 +1,10 @@
 # 🏛️ EduMi — Enterprise System Architecture & Engineering Blueprint
 
 > **System Designation:** EduMi Academic Operating System  
-> **Architecture Version:** 2.4.0 (Production Enterprise Release)  
-> **Primary Technology Stack:** Python 3.11+, Django 4.2 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, PostgreSQL 15+ (with SQLite3 Resilient Fallback), Celery 5.3  
+> **Architecture Version:** 3.1.0 (Current Production Enterprise Release)  
+> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, PostgreSQL 15+ (with SQLite3 Resilient Fallback), Celery 5.3, Django Compressor + Hotwired Turbo 8  
 > **Coursework & Compliance:** SIV864 / CSM 011 Special Module on Multimedia Processing & Communication (DEI & IIT Delhi) | DPDP Act (2023) | FERPA | GDPR  
-> **Repository:** `d:\Edumi2` | **Status:** Production Ready | 53/53 Regression Tests Passing (100% OK)
+> **Repository:** `d:\Edumi2` | **Status:** Production Ready
 
 ---
 
@@ -13,20 +13,20 @@
 1. [Executive Architectural Summary & System Philosophy](#1-executive-architectural-summary--system-philosophy)
 2. [Global 5-Tier System Architecture](#2-global-5-tier-system-architecture)
 3. [Network & Communications Topology](#3-network--communications-topology)
-4. [Subsystem Deep-Dive & Modular Architecture (All 10 Modules)](#4-subsystem-deep-dive--modular-architecture-all-10-modules)
+4. [Subsystem Deep-Dive & Modular Architecture (All Modules)](#4-subsystem-deep-dive--modular-architecture-all-modules)
    - 4.1 [Core ASGI Routing, Gateway & Middleware (`edumi_core/`)](#41-core-asgi-routing-gateway--middleware-edumi_core)
    - 4.2 [Identity, Authentication & RBAC Lifecycle (`accounts/`)](#42-identity-authentication--rbac-lifecycle-accounts)
-   - 4.3 [Real-Time WebRTC Virtual Classrooms (`meetings/`)](#43-real-time-webrtc-virtual-classrooms-meetings)
+   - 4.3 [Academics, Real-Time WebRTC Virtual Classrooms & Library (`academics/`, `meetings/`, `course_materials/`)](#43-academics-real-time-webrtc-virtual-classrooms--library-academics-meetings-course_materials)
    - 4.4 [AI Facial Biometrics & Engagement Telemetry (`attendance/`)](#44-ai-facial-biometrics--engagement-telemetry-attendance)
-   - 4.5 [Smart Classroom & Studio Camera Ingestion (`cameras/`, `streaming_service/`, `mobile_cameras/`)](#45-smart-classroom--studio-camera-ingestion-cameras-streaming_service-mobile_cameras)
+   - 4.5 [Smart Classroom & Studio Camera Ingestion (`cameras/`, `streaming_service/`)](#45-smart-classroom--studio-camera-ingestion-cameras-streaming_service)
    - 4.6 [In-Browser Non-Destructive Video Editing Studio (`video_editing/`)](#46-in-browser-non-destructive-video-editing-studio-video_editing)
    - 4.7 [Video Lecture Library & Progressive Streaming (`videos/`)](#47-video-lecture-library--progressive-streaming-videos)
    - 4.8 [Academic LMS & Anti-Cheating Surveillance (`assignments/`)](#48-academic-lms--anti-cheating-surveillance-assignments)
-   - 4.9 [On-Premise AI Knowledge Base & RAG Workspace (`rag_workspace/`)](#49-on-premise-ai-knowledge-base--rag-workspace-rag_workspace)
+   - 4.9 [On-Premise AI Knowledge Base & RAG Assistant (`rag_assistant/`)](#49-on-premise-ai-knowledge-base--rag-assistant-rag_assistant)
    - 4.10 [Unified Compression Engine & Transcoding Pipeline (`common/`)](#410-unified-compression-engine--transcoding-pipeline-common)
-   - 4.11 [Administrative Governance, Audit & Telemetry Control Center (`accounts/`, `common/`)](#411-administrative-governance-audit--telemetry-control-center-accounts-common)
+   - 4.11 [Administrative Governance, Audit & Telemetry Control Center (`accounts/`, `common/`, `monitoring/`)](#411-administrative-governance-audit--telemetry-control-center-accounts-common-monitoring)
 5. [Data Architecture & Dual-Database Resilience](#5-data-architecture--dual-database-resilience)
-6. [System-Wide Entity-Relationship Architecture (55 Models)](#6-system-wide-entity-relationship-architecture-55-models)
+6. [System-Wide Entity-Relationship Architecture (63 ORM Models)](#6-system-wide-entity-relationship-architecture-63-orm-models)
 7. [End-to-End System Data Flows & Sequence Diagrams](#7-end-to-end-system-data-flows--sequence-diagrams)
 8. [Security, Cryptography & Privacy Architecture](#8-security-cryptography--privacy-architecture)
 9. [Deployment Topology, Microservice Port Matrix & Hardware Sizing](#9-deployment-topology-microservice-port-matrix--hardware-sizing)
@@ -66,11 +66,11 @@ Academic institutions operate under extreme operational friction when managing d
    EduMi runs entirely on on-premise bare-metal servers or private campus clouds. Video conferences, facial biometric embeddings, surveillance streams, and examination submissions never leave the institution's physical firewall. Even during a complete campus internet outage, all internal lectures, camera streams, and attendance checks execute without interruption over the local subnet.
 
 2. **Decoupled Asynchronous Monolith + Edge Microservices:**  
-   EduMi couples an asynchronous Django 4.2 ASGI application core with purpose-built edge microservices:
+   EduMi couples an asynchronous Django 4.2.9 ASGI application core with purpose-built edge microservices:
    - **Daphne ASGI Monolith:** Manages HTTP requests, business logic, ORM transactions, and WebSocket connections (`ws://`, `wss://`).
    - **LiveKit WebRTC SFU:** Offloads real-time media packets via selective forwarding with zero server transcoding overhead.
-   - **Waitress Camera AI Gateway:** Isolates heavy OpenCV RTSP video decoding and headcount computer vision from the ASGI event loop on port `8008`.
-   - **Celery Distributed Worker Fleet:** Executes heavy asynchronous transcoding, proxy generation, and thumbnail rendering without stalling user-facing request threads.
+   - **Daphne Camera AI Gateway (`streaming_service/`):** Isolates heavy OpenCV RTSP video decoding, async MJPEG streaming, and headcount computer vision from the core ASGI event loop on port `8008`.
+   - **Celery Distributed Worker Fleet:** Executes heavy asynchronous transcoding, proxy generation, bulk CSV onboarding, thumbnail rendering, and scheduled worker health monitoring (`monitoring/`) without stalling user-facing request threads.
 
 3. **Domain-Adaptive Multimedia Compression Pipeline:**  
    A centralized `EduMiCompressionService` applies empirical codecs matched to operational constraints:
@@ -112,19 +112,19 @@ flowchart TD
     %% TIER 3: CORE APPLICATION & REALTIME LAYER
     subgraph TIER_3 ["Tier 3: Core Application & Real-Time ASGI Monolith"]
         Daphne["Daphne ASGI Server<br/>(Port 8002 — Twisted Engine)"]
-        DjangoCore["Django 4.2 LTS Application Core<br/>(Business Logic & Identity Control)"]
+        DjangoCore["Django 4.2.9 LTS Application Core<br/>(Business Logic & Identity Control)"]
         ChannelLayers["Django Channels 4.0<br/>(WebSocket Consumer Protocols)"]
-        AppModules["Core Business Apps:<br/>accounts | meetings | attendance | assignments<br/>videos | video_editing | rag_workspace"]
+        AppModules["Core Business Apps:<br/>accounts | academics | course_materials | meetings<br/>attendance | cameras | assignments | videos | video_editing | rag_assistant"]
     end
 
     %% TIER 4: EDGE MICROSERVICES & WORKERS
     subgraph TIER_4 ["Tier 4: Edge Microservices & Asynchronous Engines"]
         LiveKit["LiveKit WebRTC SFU Server<br/>(Ports 7880 Signaling / 7881 TCP / 7882 UDP)"]
-        CameraGateway["Camera Gateway Service<br/>(Waitress WSGI — Port 8008 — HMAC Secured)"]
-        CeleryFleet["Celery 5.3 Distributed Workers<br/>(Multi-threaded Task Execution)"]
-        OpenCVEngine["OpenCV DNN AI Engine<br/>(YuNet + SFace + MiniFASNetV2)"]
+        CameraGateway["Camera Gateway Service<br/>(Daphne ASGI — Port 8008 — HMAC Secured)"]
+        CeleryFleet["Celery 5.3 Distributed Workers<br/>(Multi-threaded Task Execution + Health Beat)"]
+        OpenCVEngine["OpenCV DNN & CV Engine<br/>(YuNet + SFace + HOG/Haar Fusion)"]
         FFmpegEngine["Unified Compression Engine<br/>(FFmpeg 6+ / Dynamic GOP Chunk Transcoder)"]
-        OllamaEngine["Local RAG AI Engine<br/>(Ollama nomic-embed-text + phi:latest)"]
+        RagAIEngine["Hybrid RAG AI Engine<br/>(Google Gemini / Ollama nomic-embed-text + phi)"]
     end
 
     %% TIER 5: PERSISTENCE & IN-MEMORY LAYER
@@ -163,7 +163,7 @@ flowchart TD
     CameraGateway --> OpenCVEngine
     CameraGateway --> FFmpegEngine
     AppModules --> OpenCVEngine
-    AppModules --> OllamaEngine
+    AppModules --> RagAIEngine
 ```
 
 ---
@@ -176,15 +176,15 @@ The EduMi ecosystem coordinates six specialized system daemons running over dist
 
 | Service / Subsystem | Port | Protocol | Binding Address | Ingress / Internal | Functional Purpose |
 |---|---|---|---|---|---|
-| **Daphne ASGI Server** | `8002` | HTTP / WebSocket (WSS) | `0.0.0.0` (All interfaces) | Internal & Ingress | Core application monolith, REST APIs, WebSocket consumers, Django Admin. |
-| **Nginx Reverse Proxy** | `443` / `8002` | HTTPS / WSS | `0.0.0.0` | Public Ingress | SSL termination, HTTP/2 multiplexing, static file caching, reverse proxy routing. |
+| **Daphne ASGI Server** | `8002` | HTTP / HTTPS / WSS | `0.0.0.0` (All interfaces) | Internal & Ingress | Core application monolith, REST APIs, WebSocket consumers, Django Admin. |
+| **Nginx Reverse Proxy** | `80` / `443` | HTTP -> HTTPS / WSS | `0.0.0.0` | Public Ingress | SSL termination, Gzip/Brotli compression, static file caching, X-Accel-Redirect, reverse proxy routing. |
 | **LiveKit SFU (Signaling)** | `7880` | HTTP / WebSocket | `0.0.0.0` | Public & Internal | WebRTC room signaling, client authentication JWT validation, room metadata. |
 | **LiveKit SFU (TCP Media)** | `7881` | TCP | `0.0.0.0` | Public Ingress | Fallback WebRTC RTP/RTCP transport for firewalls blocking UDP. |
-| **LiveKit SFU (UDP Media)** | `7882` | UDP | `0.0.0.0` | Public Ingress | Primary ultra-low latency WebRTC RTP/RTCP audio and video transport. |
-| **Camera Gateway Microservice** | `8008` | HTTP (Waitress WSGI) | `127.0.0.1` (Localhost) | Internal Only | Decoupled OpenCV RTSP stream ingestion, MJPEG proxy, real-time headcount. |
+| **LiveKit SFU (UDP Media)** | `7882` / `50000–50200` | UDP | `0.0.0.0` | Public Ingress | Primary ultra-low latency WebRTC RTP/RTCP audio and video transport. |
+| **Camera Gateway Microservice** | `8008` | HTTP / HTTPS (Daphne ASGI) | `0.0.0.0` | Internal / Proxied | Decoupled OpenCV RTSP/mobile stream ingestion, async MJPEG proxy, real-time headcount. |
 | **Redis Broker & Cache** | `6379` | TCP | `127.0.0.1` (Localhost) | Internal Only | In-memory message bus for Channels, Celery task queue, sliding-window cache. |
 | **PostgreSQL Database** | `5432` | TCP | `127.0.0.1` (Localhost) | Internal Only | Primary ACID relational database storing users, courses, attendance, and metadata. |
-| **Ollama Local AI Server** | `11434` | HTTP REST | `127.0.0.1` (Localhost) | Internal Only | Local vector embedding extraction (`nomic-embed-text`) and LLM inference (`phi:latest`). |
+| **Ollama Local AI Server** | `11434` | HTTP REST | `127.0.0.1` (Localhost) | Internal Only | Local vector embedding extraction (`nomic-embed-text`) and LLM inference (`phi:latest`), alongside optional Gemini API. |
 
 ### 3.2 Ingress Routing & Protocol Multiplexing
 
@@ -233,24 +233,26 @@ The network architecture is explicitly optimized for asymmetric network conditio
 
 ---
 
-## 4. Subsystem Deep-Dive & Modular Architecture (All 11 Modules)
+## 4. Subsystem Deep-Dive & Modular Architecture (All Modules)
 
-EduMi consists of **11 specialized modular subsystems**, comprising **59 database models** and **560+ registered URL patterns**.
+EduMi consists of **11 Django application modules** plus **3 core/edge packages** (`edumi_core/`, `streaming_service/`, `monitoring/`), comprising **57 custom relational models** (**63 total ORM models** including Django built-ins) and **622 registered URL patterns**.
 
 ```
 Edumi2/
-├── edumi_core/        # Core Configuration, ASGI Routing, Middleware Stack
+├── edumi_core/        # Core Configuration, ASGI Routing, Feature Flags, Middleware Stack
 ├── accounts/          # Identity Access Management, Granular RBAC, WebP Avatars, OTP
-├── meetings/          # LiveKit WebRTC Virtual Classrooms, Host Controls, Chat
-├── attendance/        # YuNet + SFace Biometric Attendance, Anti-Spoofing, Analytics
-├── cameras/           # Campus RTSP Surveillance, Headless H.265 Recording Engine
-├── streaming_service/ # Standalone Waitress WSGI OpenCV & Headcount Microservice
-├── mobile_cameras/    # Smartphone IP Webcam & DroidCam Camera Pairing
-├── video_editing/     # In-Browser Multi-Track Timeline Video Editor & FFmpeg NLE
-├── videos/            # Progressive Streaming Video Lecture Catalog (HTTP 206)
+├── academics/         # Domain-Extracted Course & Classroom Enrollment (Classroom, ClassroomMembership)
+├── course_materials/  # Digital Library & Course Materials (app_label: library; MaterialUnit, StudyMaterial, MaterialChunk)
+├── meetings/          # LiveKit WebRTC Virtual Classrooms, Host Controls, Encrypted Chat
+├── attendance/        # YuNet + SFace Biometric Attendance, Liveness, Async Face Worker, Analytics
+├── cameras/           # Unified RTSP & Mobile Camera Fleet, Headless H.265 Recording, Head Counting
+├── streaming_service/ # Standalone Daphne ASGI OpenCV & Async MJPEG Microservice (Port 8008)
+├── video_editing/     # Modular In-Browser Multi-Track Timeline Video Editor & FFmpeg NLE
+├── videos/            # Progressive Streaming & Access-Hardened HLS Video Lecture Catalog
 ├── assignments/       # Coursework LMS, Magic-Byte Inspection, Anti-Cheating Quizzes
-├── rag_workspace/     # Local Vector Embeddings & Grounded Syllabus RAG Workspace
-└── common/            # Compression Service, SiteSetting, AdminRole, AdminAuditTrail, Telemetry
+├── rag_assistant/     # Hybrid Gemini / Ollama Vector Embeddings & Grounded Syllabus RAG (app_label: rag_workspace)
+├── monitoring/        # Celery Beat Worker Health Probes & Alerting
+└── common/            # Compression Service, Resilient Sessions, SiteSetting, AdminRole, AdminAuditTrail, Telemetry
 ```
 
 ---
@@ -262,25 +264,26 @@ The `edumi_core` package serves as the system nucleus, configuring asynchronous 
 ```mermaid
 flowchart TD
     Req[Incoming Ingress Connection] --> ProtoCheck{"Protocol Type?"}
-    ProtoCheck -->|HTTP / HTTPS| HttpHandler["Django ASGI HTTP Handler<br/>edumi_core.wsgi.application"]
-    ProtoCheck -->|WebSocket WS / WSS| WsHandler["Django Channels URLRouter<br/>accounts & meetings consumers"]
+    ProtoCheck -->|HTTP / HTTPS| HttpHandler["Django ASGI HTTP Handler<br/>edumi_core.asgi.django_asgi_app"]
+    ProtoCheck -->|WebSocket WS / WSS| WsHandler["Django Channels URLRouter<br/>livekit_proxy + accounts/attendance/cameras/meetings"]
 
     HttpHandler --> MW1["SecurityMiddleware (HSTS, SSL, X-Frame)"]
     MW1 --> MW2["WhiteNoiseMiddleware (Gzip / Brotli Static Cache)"]
-    MW2 --> MW3["DatabaseErrorMiddleware (Catches SQLite Concurrency Locks)"]
-    MW3 --> MW4["SessionMiddleware (Redis Cached-DB Sessions)"]
+    MW2 --> MW3["DatabaseErrorMiddleware (Catches SQLite Locks & SessionInterrupted)"]
+    MW3 --> MW4["SessionMiddleware (common.sessions.SessionStore)"]
     MW4 --> MW5["CentralizedIdentityMiddleware (Standardized Request Identity)"]
-    MW5 --> MW6["SystemPerformanceLoggingMiddleware (Memory & Latency Meter)"]
+    MW5 --> MW6["SystemPerformanceLoggingMiddleware (Latency, Memory, Attack & Crash Forensics)"]
     MW6 --> ViewExec["View Logic Dispatch & Template Rendering"]
 ```
 
 #### Key Capabilities & Architecture:
-- **Asynchronous Protocol Router (`asgi.py`):** Uses Channels' `ProtocolTypeRouter` to split incoming connections: standard HTTP requests are handed to the core Django ASGI application, while `websocket` connections are routed through `AuthMiddlewareStack` into modular URL routing trees.
-- **Resilient Middleware Pipeline (`edumi_core/middleware.py`):**
-  - `DatabaseErrorMiddleware`: Traps `OperationalError: database is locked` exceptions during SQLite fallback mode, returning automated HTTP 503 retry responses instead of unhandled 500 crashes.
-  - `CentralizedIdentityMiddleware`: Attaches normalized identity objects to `request.identity`, computing user roles, permissions, active classrooms, and biometric registration statuses in a single query.
-  - `SystemPerformanceLoggingMiddleware`: Monitors resident memory consumption, request execution time, and client IP addresses, outputting anomalies to `logs/performance.log`.
-- **Static Asset Optimization:** Employs `whitenoise.storage.CompressedStaticFilesStorage`, pre-compressing static JavaScript, CSS, and fonts with Brotli and Gzip, setting 1-year immutable caching headers.
+- **Asynchronous Protocol Router (`asgi.py`):** Uses Channels' `ProtocolTypeRouter` to split incoming connections: standard HTTP requests are handed to the core Django ASGI application, while `websocket` connections are routed through `AuthMiddlewareStack` to `LiveKitProxyConsumer` (`/livekit-proxy/`) and modular WebSocket consumers (`meetings`, `attendance`, `accounts`, `cameras`).
+- **Resilient Middleware & Session Pipeline (`edumi_core/middleware.py`, `common/sessions.py`):**
+  - `DatabaseErrorMiddleware`: Traps `OperationalError: database is locked` exceptions during SQLite fallback mode (returning automated HTTP 503 retry responses) and gracefully recovers from `SessionInterrupted` exceptions by purging stale session cookies.
+  - `common.sessions.SessionStore`: Extends `cached_db` to auto-recover from `UpdateError`/`CreateError` race conditions when Redis cache entries outlive database session rows.
+  - `CentralizedIdentityMiddleware`: Attaches normalized identity objects to `request.identity`, computing user roles, permissions, active classrooms, and biometric registration statuses.
+  - `SystemPerformanceLoggingMiddleware`: Monitors resident memory consumption, request execution time, client IP addresses, attack signatures, and crash forensics, outputting to date-partitioned `logs/<YYYY-MM-DD>/` files (`access.log`, `performance.log`, `security_audit.log`, `activity_audit.jsonl`, `crash_reports.log`).
+- **Static Asset & Role-Isolated Bundle Optimization:** Employs `whitenoise.storage.CompressedStaticFilesStorage` alongside **Django Compressor** (`compressor`, `rcssmin`, `rjsmin`), **Hotwired Turbo 8** (`@hotwired/turbo@8.0.5`), and role-isolated CSS/JS bundles (`common.bundle`, `admin.bundle`, `teacher.bundle`, `student.bundle`).
 
 ---
 
@@ -310,9 +313,9 @@ flowchart LR
 
 ---
 
-### 4.3 Real-Time WebRTC Virtual Classrooms (`meetings/`)
+### 4.3 Academics, Real-Time WebRTC Virtual Classrooms & Library (`academics/`, `meetings/`, `course_materials/`)
 
-The `meetings` module is the synchronous collaboration powerhouse of EduMi, coupling LiveKit SFU media forwarding with comprehensive teacher administrative governance.
+Academic course organization (`academics/`) and digital study libraries (`course_materials/`, `app_label='library'`) were domain-extracted from `meetings/` in Phase 1B while retaining physical database tables (`meetings_classroom`, `meetings_classroommembership`, `meetings_materialunit`, `meetings_studymaterial`, `meetings_materialchunk`, `meetings_materialbookmark`) for zero-downtime compatibility. The `meetings` module remains the synchronous collaboration powerhouse of EduMi, coupling LiveKit SFU media forwarding with comprehensive teacher administrative governance.
 
 ```mermaid
 sequenceDiagram
@@ -372,17 +375,17 @@ flowchart TD
         PoseCheck -->|Yes| SendCapture["Capture 320x320 PNG Frame<br/>POST /attendance/verify-face/"]
     end
 
-    subgraph Server_AI_Pipeline ["2. OpenCV Neural Pipeline (face_service.py)"]
-        SendCapture --> Preproc["Histogram Equalization & Denoising"]
+    subgraph Server_AI_Pipeline ["2. OpenCV Neural Pipeline (face_service.py & face_worker.py)"]
+        SendCapture --> Preproc["Low-Light CLAHE Enhancement & Denoising"]
         Preproc --> YuNet["YuNet Face Detector (ONNX)<br/>Input: 320x320 | Score: 0.6 | NMS: 0.3"]
-        YuNet --> AntiSpoof["MiniFASNetV2 Anti-Spoofing Model<br/>Liveness Variance Check (MIN_VAR = 4.0)"]
-        AntiSpoof -->|Spoof Detected| SpoofReject["Reject: Spoofing Attempt Logged"]
+        YuNet --> AntiSpoof["Liveness Verification<br/>ROI Variance (MIN_VAR = 4.0) & Motion Diff (MIN = 1.0)"]
+        AntiSpoof -->|Spoof / Static Detected| SpoofReject["Reject: Spoofing Attempt Logged"]
         AntiSpoof -->|Liveness Confirmed| SFace["SFace Face Recognizer (ONNX)<br/>Extract 128-D Unit-Normalized Vector"]
     end
 
     subgraph Verification_And_Storage ["3. Biometric Verification & Cryptography"]
         SFace --> Vector[(128-Dimensional Float Vector)]
-        Vector --> MetricMatch{"Compute Distance vs Stored Profile<br/>Cosine Distance <= 0.363 OR<br/>Euclidean Distance <= 0.55?"}
+        Vector --> MetricMatch{"Compute Distance vs Stored Profile<br/>Cosine Similarity >= 0.363 OR<br/>Distance <= 0.50 / 0.55?"}
         MetricMatch -->|Match Verified| MarkPresent["Log AttendanceRecord: PRESENT<br/>Trigger Welcome Animation"]
         MetricMatch -->|Match Failed| LogAnomaly["Log FaceRecognitionLog (Audit Failed)"]
 
@@ -392,32 +395,32 @@ flowchart TD
 ```
 
 #### Key Capabilities & Architecture:
-- **Apache 2.0 Neural Models:** Eliminates restrictive commercial models (e.g., dlib/face_recognition under CC-BY-NC 4.0) by adopting OpenCV Model Zoo’s official Apache 2.0 models:
-  - **Detector:** `face_detection_yunet_2023mar.onnx` ($320 \times 320$ input, 0.6 score threshold, 0.3 NMS).
+- **Apache 2.0 Neural Models:** Eliminates restrictive commercial models (e.g., dlib/face_recognition under CC-BY-NC 4.0) by adopting OpenCV Model Zoo’s official Apache 2.0 models (with standard and quantized `int8` variants stored in `models/`):
+  - **Detector:** `face_detection_yunet_2023mar.onnx` ($320 \times 320$ base input, 0.6 score threshold, 0.3 NMS).
   - **Recognizer:** `face_recognition_sface_2021dec.onnx` extracting normalized 128-dimensional embedding vectors.
 - **Zero Raw Photo Retention:** Enrollment photographs exist only in volatile server memory during initial registration. Once the 128-D feature vector is calculated, the raw image file is immediately deleted from disk and memory.
-- **Biometric Encryption at Rest (`encryption_service.py`):** The extracted 128-D vector is serialized to JSON, encrypted using Fernet (`AES-128-CBC` with `HMAC-SHA256` integrity authentication), and paired with a SHA-256 integrity checksum in `StudentFaceProfile`.
-- **Anti-Spoofing & Liveness Assurance:** Integrates `MiniFASNetV2` depth estimation and ROI motion differential checks (`MIN_LIVENESS_VARIANCE = 4.0`), rejecting high-resolution photograph printouts, digital screen replays, and cutouts.
-- **Engagement & Emotion Telemetry (`engagement_service.py`):** Periodically samples classroom video streams to classify engagement into `focused`, `distracted`, `drowsy`, `confused`, and `happy`, generating post-lecture teacher heatmaps in `EngagementReport`.
+- **Biometric Encryption at Rest (`encryption_service.py`):** The extracted 128-D vector is serialized, encrypted using Fernet (`AES-128-CBC` with `HMAC-SHA256` integrity authentication), and paired with a SHA-256 integrity checksum in `StudentFaceProfile`.
+- **Anti-Spoofing & Liveness Assurance:** Applies face ROI grayscale variance validation (`MIN_LIVENESS_VARIANCE = 4.0`) and multi-frame motion differential checks (`MIN_MOTION_DIFF = 1.0`, with `2.7_80x80_MiniFASNetV2.onnx` staged in `models/`) alongside `face-api.js` client alignment guidance, rejecting static photograph printouts and screen replays.
+- **Engagement & Landmark Telemetry (`engagement_service.py`, `face_tracking_consumer.py`, `face_worker.py`):** Periodically samples classroom video streams (with optional Redis stream offloading via `FeatureFlags.USE_ASYNC_FACE_TRACKING`) and runs `estimate_emotion_from_landmarks()` using YuNet 5-point facial geometry to classify attention (`focused`, `distracted`, `happy`, `tired`, `confused`), generating post-lecture heatmaps in `EngagementReport`.
 
 ---
 
-### 4.5 Smart Classroom & Studio Camera Ingestion (`cameras/`, `streaming_service/`, `mobile_cameras/`)
+### 4.5 Smart Classroom & Studio Camera Ingestion (`cameras/`, `streaming_service/`)
 
-This ecosystem ingests physical campus RTSP cameras, teacher smartphone cameras, automated classroom recording, and real-time crowd headcount analytics.
+This ecosystem ingests physical campus RTSP cameras, teacher smartphone cameras (consolidated directly into `cameras/`), automated classroom recording, and real-time crowd headcount analytics.
 
 ```mermaid
 flowchart LR
     subgraph Camera_Sources ["Physical Video Sources"]
         RTSP_Podium["Overhead IP Camera<br/>(RTSP Stream: 1080p)"]
         RTSP_Board["Smartboard Camera<br/>(RTSP Stream: 1080p)"]
-        Mobile_Cam["Teacher Smartphone<br/>(Android IP Webcam / iOS DroidCam)"]
+        Mobile_Cam["Teacher Smartphone<br/>(Android IP Webcam / iOS DroidCam / HTTP)"]
     end
 
-    subgraph Microservice ["Camera Gateway Microservice (:8008 Waitress)"]
+    subgraph Microservice ["Camera Gateway Microservice (:8008 Daphne ASGI)"]
         RTSP_Podium & RTSP_Board & Mobile_Cam --> CVStream["OpenCV VideoCapture Thread Pool"]
-        CVStream --> HeadCount["HeadCountService (YOLO / Cascade)<br/>Occupancy Count & Bounding Boxes"]
-        CVStream --> MJPEGProxy["HTTP MJPEG Multipart Streamer<br/>(/camera-service/stream/<id>/)"]
+        CVStream --> HeadCount["HeadCountService (HOG + Haar Fusion)<br/>20-Frame Median Stabilization"]
+        CVStream --> MJPEGProxy["Async HTTP MJPEG Multipart Streamer<br/>(/cameras/<id>/feed/)"]
     end
 
     subgraph Core_Engine ["Continuous Archival Engine (cameras/recording_engine.py)"]
@@ -429,11 +432,11 @@ flowchart LR
 ```
 
 #### Key Capabilities & Architecture:
-- **Dedicated Camera Gateway Microservice (`streaming_service/`):** Heavy OpenCV video stream decoding and computer vision analytics are decoupled from Django's ASGI event loop into a dedicated Waitress WSGI microservice running on port **8008**. Communications are authenticated via an HMAC SHA-256 header token (`CAMERA_SERVICE_SECRET`).
+- **Dedicated Camera Gateway Microservice (`streaming_service/`):** Heavy OpenCV video stream decoding, async MJPEG streaming, and computer vision analytics are decoupled from the core web process into a dedicated **Daphne ASGI microservice** (`streaming_service/serve.py`) running on port **8008** (with optional SSL/TLS support). Communications are authenticated via an HMAC SHA-256 header token (`CAMERA_SERVICE_SECRET`) and authenticated session checks.
 - **Continuous Lecture Recording Engine (`cameras/recording_engine.py`):** Spawns background FFmpeg threads capturing RTSP feeds into partitioned `.mp4` chunks (`RecordingChunk`). Employs **H.265 (HEVC) CRF 28/32 fast** (`-tag:v hvc1`), reducing raw 5.2 Mbps streams to ~1.8 Mbps—a **>50% disk storage saving** that maintains pin-sharp chalkboard legibility.
-- **Automated WebP Thumbnail Extraction:** Replaces uncompressed JPEG frame dumps with `EduMiCompressionService.generate_video_thumbnail_webp()`, producing 480x270 WebP frames at `quality=80` (15–25 KB, 35% smaller than JPEG).
-- **Classroom Crowd Head Counting (`HeadCountSession`, `HeadCountLog`):** Performs continuous occupancy monitoring at configurable intervals (`HEAD_COUNT_INTERVAL = 30s`). Logs timestamped student counts, bounding box coordinates, and room density metrics.
-- **Mobile Camera Integration (`mobile_cameras/`):** Permits teachers to connect mobile smartphones running IP Webcam (Android) or DroidCam (iOS) over campus Wi-Fi. Converts mobile devices into wireless studio and science lab demonstration cameras with full DVR recording support.
+- **Automated WebP Thumbnail Extraction:** Replaces uncompressed JPEG frame dumps with `EduMiCompressionService.generate_video_thumbnail_webp()`, producing WebP frames at `quality=80` (15–25 KB, 35% smaller than JPEG).
+- **Classroom Crowd Head Counting (`HeadCountSession`, `HeadCountLog`):** Performs continuous occupancy monitoring at configurable intervals (`HEAD_COUNT_INTERVAL = 30s`) using a multi-model fusion detector (OpenCV HOG people detector + frontal/profile face and upper-body Haar cascades with 20-frame median stabilization). Logs timestamped student counts, bounding box coordinates, and room density metrics.
+- **Unified Mobile Camera Integration (`cameras/`):** Previously separated `mobile_cameras/` routes were consolidated into `cameras.models.Camera` (`camera_type` choices: `rtsp`, `ip_webcam`, `droidcam`, `other`; `/mobile-cameras/` redirects to `/cameras/`). Permits teachers to connect smartphones over campus Wi-Fi with full DVR recording and headcount support.
 
 ---
 
@@ -476,7 +479,8 @@ flowchart TD
 
 #### Key Capabilities & Architecture:
 - **Non-Destructive JSON Timeline Model (`VideoProject.timeline_state`):** User operations (trimming, splitting, rotating, audio leveling, speed modification, color filters, text overlays) are stored as a structured JSON state. The original video file is never modified or destructively overwritten.
-- **Unified Media Uploader (`UnifiedMediaUploader`):** Industry-standard reusable client class (`unified_uploader.js`) handling all media types (video, audio, images) with zero page reloads (`e.preventDefault()`). Features:
+- **Modular Studio Architecture (`video_editing/views/` & `static/js/video_editing/modules/`):** Both backend endpoints (`asset_views.py`, `export_views.py`, `project_views.py`, `timeline_views.py`, `utils.py`) and frontend engine modules (`audio_engine.js`, `clips_manager.js`, `editor_state.js`, `media_uploader.js`, `player_controller.js`, `text_overlay.js`, `timeline_engine.js`) plus CSS (`static/css/video_editing/modules/`) are cleanly modularized.
+- **Unified Media Uploader (`media_uploader.js`):** Industry-standard reusable client class handling all media types (video, audio, images) with zero page reloads (`e.preventDefault()`). Features:
   - Client-side duration extraction via temporary in-memory `<video>` and `<audio>` objects (`loadedmetadata` listener), assigning default 5.0s to images.
   - Dual-mode upload routing: files $\le 10$ MB use direct multipart AJAX POST, while files $> 10$ MB are sliced into parallel chunks sent to `/video-editing/chunked-upload/` with progress bar callbacks.
   - Asynchronous DOM injection: dynamically renders `.ve-grid-item.asset-card` elements into `#assets-grid-container` with draggable JSON metadata.
@@ -517,7 +521,8 @@ sequenceDiagram
 ```
 
 #### Key Capabilities & Architecture:
-- **Memory-Bounded HTTP 206 Partial Content Range Streaming (`common/media_views.py`):** Unlike unconstrained file streams that buffer multi-gigabyte files into ASGI worker memory, EduMi strictly bounds each range response to a **1 MB chunk buffer** (`MAX_SERVE_CHUNK = 1048576`). This eliminates memory bloat, allowing hundreds of students to stream concurrently on modest hardware.
+- **Memory-Bounded HTTP 206 Partial Content Range Streaming (`common/media_views.py`):** Unlike unconstrained file streams that buffer multi-gigabyte files into ASGI worker memory, EduMi strictly bounds each range response to a **1 MB chunk buffer** (`MAX_SERVE_CHUNK = 1048576`) and hardens path resolution with Django `safe_join` and traversal guards (`(?!.*\.\.)[^\s\\]+`). This eliminates memory bloat, allowing hundreds of students to stream concurrently on modest hardware.
+- **Access-Hardened HLS & Chunk Streaming (`videos/views/streaming_views.py`):** Every HLS master playlist, variant playlist, `.ts`/`.m4s`/`.mp4` segment, and `VideoChunk` endpoint enforces `@login_required`, `_can_access_video(request.user, video)` authorization, `ALLOWED_QUALITIES` validation, and `safe_join` directory containment.
 - **Chunked Large File Uploads (`VideoChunk`):** Multi-gigabyte lecture recordings are uploaded in small slices from the client browser and reassembled sequentially on the server, ensuring resilience over unreliable campus Wi-Fi connections.
 - **Adaptive Multi-Quality Renditions (`VideoQuality`):** Automatically encodes uploaded lectures into multi-bitrate renditions (360p, 720p, 1080p) allowing adaptive selection based on student device capabilities.
 - **Automated WebP Thumbnail Extraction:** Automatically extracts crisp WebP thumbnails at 1.0s timestamps, cutting lecture catalog payload weight by **40%**.
@@ -560,35 +565,36 @@ flowchart LR
 
 ---
 
-### 4.9 On-Premise AI Knowledge Base & RAG Workspace (`rag_workspace/`)
+### 4.9 On-Premise AI Knowledge Base & RAG Assistant (`rag_assistant/`)
 
-The `rag_workspace` module provides an on-premise Retrieval-Augmented Generation (RAG) assistant enabling students to query course syllabus materials without LLM hallucinations.
+The `rag_assistant` module (Django `app_label='rag_workspace'`, mounted under `/meetings/library/rag/` with `/rag/` shortcut) provides a hybrid Retrieval-Augmented Generation (RAG) study assistant enabling students to query course syllabus materials with strict grounding and source citations.
 
 ```mermaid
 flowchart TD
     subgraph Ingestion_Pipeline ["1. Document Ingestion & Vectorization"]
         Doc[Lecture Slides / PDF / DOCX] --> Ingest[Document Text Normalizer]
         Ingest --> Chunk[Overlapping Semantic Text Chunking]
-        Chunk --> Embed["Ollama nomic-embed-text (768-D Float Vectors)<br/>(OpenAI text-embedding-3-small Fallback)"]
+        Chunk --> Embed["Google Gemini (gemini-embedding-001 / text-embedding-004)<br/>OR Local Ollama nomic-embed-text"]
         Embed --> Store[("Vector Embedding Store (MaterialChunk)")]
     end
 
-    subgraph Retrieval_And_Inference ["2. Grounded Query Execution"]
-        StudentQuery[Student Question / Prompt] --> QueryEmbed[Vectorize Query via nomic-embed-text]
-        QueryEmbed --> Search["Cosine Similarity Search (Threshold >= 0.65)"]
+    subgraph Retrieval_And_Inference ["2. Grounded Multi-Stage Query Execution"]
+        StudentQuery[Student Question / Prompt] --> QueryRewrite["Query Rewriter & Meta-Prompt Detector"]
+        QueryRewrite --> QueryEmbed["Vectorize Query (Gemini / nomic-embed-text)"]
+        QueryEmbed --> Search["Multi-Stage Retrieval (Top-20 Pool -> Rerank >= 0.12 -> Top-4)"]
         Store --> Search
         Search --> Context[Retrieved Relevant Course Chunks]
 
         Context & StudentQuery --> PromptEngine["Prompt Builder with Strict Grounding Guardrails<br/>Modes: Ask, Explain, Summarize, Quiz, Revision"]
-        PromptEngine --> LocalLLM["Local LLM: phi:latest via Ollama / Cloudflare<br/>(Circuit Breaker: 30s Offline Cache)"]
-        LocalLLM --> Response[Grounded Answer with Source Citations]
+        PromptEngine --> LLMRouter["Hybrid Provider Router (auto / gemini / local):<br/>Gemini SSE Stream OR Ollama (phi / Custom Endpoint)<br/>(Circuit Breaker: 30s Offline Cache)"]
+        LLMRouter --> Response[Grounded Answer with Source Citations]
         Response --> Log[(RagQueryLog & RagChatMessage)]
     end
 ```
 
 #### Key Capabilities & Architecture:
-- **Dedicated Service Layer (`rag_workspace/services.py` - 853 lines):** Implements document chunk retrieval, vector similarity calculations, prompt formatting, and multi-turn chat sessions.
-- **Dual Vector Embedding Engine:** Generates dense float vector embeddings using local Ollama `nomic-embed-text` with an automated circuit breaker (30-second timeout) falling back to OpenAI `text-embedding-3-small` if configured.
+- **Dedicated Service Layer (`rag_assistant/services.py` — 1,338 lines):** Implements query rewriting, semantic query caching (`get_rag_cached_response`), multi-stage document chunk retrieval (`RAG_TOP_K_INITIAL = 20`, `RAG_MIN_SIMILARITY_THRESHOLD = 0.08`, `RAG_MIN_RERANK_THRESHOLD = 0.12`, `RAG_MAX_FINAL_CHUNKS = 4`), deduplication, SSE streaming, and multi-turn chat sessions.
+- **Hybrid Embedding & LLM Provider Engine:** Supports **Google Gemini** (`gemini-embedding-001` / `text-embedding-004` + `GEMINI_MODEL` via SSE streaming) and **Ollama / Cloudflare** (`nomic-embed-text` + `phi:latest` / `AI_LLM_URL`), with selectable `provider` modes (`auto`, `gemini`, `local`), a 30-second circuit breaker (`_EMBEDDING_OFFLINE_UNTIL`), and grounded deterministic fallback synthesis (`generate_fallback_ask`) when external AI backends are offline.
 - **5 Specialized Educational Modes:**
   1. `Ask`: Direct factual queries strictly answered from course notes.
   2. `Explain`: Conceptual breakdowns formatted at simple, detailed, or exam levels.
@@ -639,7 +645,7 @@ flowchart TD
 
 ---
 
-### 4.11 Administrative Governance, Audit & Telemetry Control Center (`accounts/`, `common/`)
+### 4.11 Administrative Governance, Audit & Telemetry Control Center (`accounts/`, `common/`, `monitoring/`)
 
 The administrative subsystem unifies institutional operations under a hardened, granularly authorized governance suite:
 
@@ -665,7 +671,7 @@ flowchart TD
 - **Granular 7-Flag Role-Based Access Control (`AdminRole`):** Deconstructs binary superuser checks into modular boolean capabilities (`manage_users`, `manage_courses`, `manage_sessions`, `view_audit`, `manage_settings`, `manage_cameras`, `export_data`). Seeded with *Super Admin*, *Academic Admin*, *Attendance Auditor*, and *IT Admin*.
 - **Immutable Security Audit Trail (`AdminAuditTrail`):** Tamper-proof governance ledger recording all administrative updates with before-and-after attribute diffs. Evaluators and auditors can inspect exact changes via a visual side-by-side JSON comparison drawer.
 - **Asynchronous Bulk User Onboarding:** 3-step CSV wizard with client/server validation, dry-run previews, background creation via Celery, and error-annotated CSV exports.
-- **Microservice Probing & Storage Telemetry (`common/system_health.py`):** Live telemetry checking LiveKit SFU port 7880, Redis latency, Celery worker concurrency, database ping, and disk usage split across recordings, uploads, and biometric assets. Built with 5-second socket timeouts and 15-second caching to prevent worker starvation.
+- **Microservice Probing & Storage Telemetry (`common/system_health.py` & `monitoring/celery_health.py`):** Live telemetry checking LiveKit SFU port 7880, Django/Daphne runtime, Redis latency, Celery worker concurrency, Camera Gateway port 8008, Ollama port 11434, database ping, and disk usage split across recordings, uploads, and avatars. Built with 5-second socket timeouts and 15-second caching (`edumi:system_health:v1`) to prevent worker starvation, complemented by a 5-minute Celery Beat health task (`monitoring.celery_health.check_worker_health`) with admin email and Slack webhook alerting.
 - **Dynamic Institutional Reporting (`report_services.py`):** Aggregates cross-app data for Attendance, Engagement, and Course Performance, generating downloadable CSV spreadsheets and styled ReportLab PDF reports (with defensive fallback).
 - **High-Performance User Directory Architecture ("Paginate First, Enrich Second"):** Solves $O(N)$ query storms by filtering and paginating database records *first* before running expensive metric computations. Bio-metrics, attendance %, and enrollment tallies are computed exclusively for the 10 displayed records on the active page.
 - **Sub-Millisecond Client-Side Tab Pre-Rendering & Caching:** Front-end maintains an in-memory `Map` (`tabCache`), delivering instant **< 1ms** tab transitions without repeating HTTP round-trips. Back-end tab counter pills are cached for 60 seconds with automatic invalidation upon user mutations.
@@ -679,7 +685,7 @@ EduMi implements a self-healing, zero-downtime database failover architecture co
 
 ```mermaid
 flowchart TD
-    Boot[Django Startup / Request Cycle] --> Probe{"Active TCP Probe:<br/>_is_db_reachable(DATABASE_URL)"}
+    Boot[Django Startup / Request Cycle] --> Probe{"Active TCP Probe:<br/>_is_tcp_reachable(DATABASE_URL, 5432)"}
     
     Probe -->|Reachable| PostgresConn["Connect to PostgreSQL 15+<br/>• Connection Pooling (conn_max_age=60)<br/>• Health Checks (conn_health_checks=True)"]
     PostgresConn --> PgTest{"Local Connection Test:<br/>psycopg2.connect(timeout=2s)"}
@@ -700,19 +706,26 @@ Redis 7 serves four critical architectural functions simultaneously:
 1. **Django Channels Channel Layer (`channels_redis`):** High-speed IPC message bus routing WebSocket broadcasts across meeting rooms and private messaging channels.
 2. **Celery Task Broker & Result Backend:** Manages asynchronous queues for video proxy generation, waveform extraction, filmstrip generation, and dynamic GOP chunk transcoding.
 3. **Sliding-Window Rate Limiter:** Tracks IP request timestamps in sorted sets (`ZADD` / `ZREMRANGEBYSCORE`), thwarting brute-force credential stuffing.
-4. **Resilient Session & Cache Tier (`cached_db`):** User sessions are cached in Redis with asynchronous write-through persistence to PostgreSQL/SQLite, ensuring lightning-fast authentication verification with zero database thrashing.
+4. **Resilient Session & Cache Tier (`common.sessions.SessionStore`):** Extends `cached_db` so user sessions are cached in Redis/LocMem with write-through persistence to PostgreSQL/SQLite, automatically recovering from `UpdateError`/`CreateError` and `SessionInterrupted` conditions during concurrent requests.
 
 ---
 
-## 6. System-Wide Entity-Relationship Architecture (55 Models)
+## 6. System-Wide Entity-Relationship Architecture (63 ORM Models)
 
-The relational schema links **55 models** across all 10 applications:
+The relational schema links **57 custom application models** (**63 total Django ORM models** including 6 built-in Django models) across all applications (`common`, `accounts`, `academics`, `course_materials` [`library`], `meetings`, `attendance`, `cameras`, `videos`, `video_editing`, `assignments`, `rag_assistant` [`rag_workspace`]):
 
 ```mermaid
 erDiagram
+    %% COMMON APP
+    User ||--o{ UserActivityLog : "logs activity"
+    User ||--o{ AdminAuditTrail : "audits"
+    User ||--o{ Announcement : "broadcasts"
+    UserProfile }o--o| AdminRole : "assigned admin role"
+
     %% ACCOUNTS APP
     User ||--o| UserProfile : "has profile"
     User ||--o{ EmailVerificationOTP : "receives"
+    User ||--o{ StudentPhoto : "stores gallery"
     User ||--o{ UserAchievement : "earns"
     User ||--o{ Conversation : "participates in"
     Conversation ||--o{ Message : "contains"
@@ -721,6 +734,7 @@ erDiagram
     %% ATTENDANCE APP
     User ||--o| StudentFaceProfile : "biometric vector"
     User ||--o{ AttendanceRecord : "logs"
+    User ||--o{ FaceRecognitionLog : "verifies"
     Classroom ||--o{ ClassSchedule : "schedules"
     ClassSchedule ||--o{ AttendanceRecord : "governs"
     Classroom ||--o{ AttendanceSettings : "configures"
@@ -728,12 +742,12 @@ erDiagram
     EngagementReport ||--o{ StudentEngagementSnapshot : "aggregates"
     User ||--o{ FaceResetRequest : "submits"
 
-    %% MEETINGS APP
+    %% ACADEMICS, COURSE MATERIALS & MEETINGS
     User ||--o{ Classroom : "teaches"
     Classroom ||--o{ ClassroomMembership : "enrolls"
     Classroom ||--o{ Meeting : "hosts"
     Meeting ||--o{ MeetingParticipant : "joins"
-    Meeting ||--o{ MeetingAttendanceLog : "tracks"
+    MeetingParticipant ||--o{ MeetingAttendanceLog : "tracks"
     Meeting ||--o{ MeetingChat : "chats"
     Meeting ||--o{ MeetingSummary : "summarizes"
     Meeting ||--o{ KickedParticipant : "blacklists"
@@ -742,14 +756,12 @@ erDiagram
     StudyMaterial ||--o{ MaterialChunk : "chunks"
     StudyMaterial ||--o{ MaterialBookmark : "bookmarks"
 
-    %% CAMERAS & MOBILE CAMERAS
+    %% CAMERAS (UNIFIED RTSP & MOBILE)
     Camera ||--o{ CameraPermission : "authorizes"
     Camera ||--o{ CameraRecording : "records"
     CameraRecording ||--o{ RecordingChunk : "partitions"
     Camera ||--o{ HeadCountSession : "runs"
     HeadCountSession ||--o{ HeadCountLog : "records"
-    User ||--o{ MobileCamera : "owns"
-    MobileCamera ||--o{ MobileCameraPermission : "authorizes"
 
     %% VIDEO EDITING & VIDEOS
     User ||--o{ VideoProject : "creates"
@@ -757,7 +769,7 @@ erDiagram
     VideoProject ||--o{ EditOperation : "logs"
     User ||--o{ Video : "uploads"
     Video ||--o{ VideoQuality : "transcodes"
-    Video ||--o{ VideoChunk : "buffers"
+    VideoQuality ||--o{ VideoChunk : "buffers"
 
     %% ASSIGNMENTS & QUIZZES
     Classroom ||--o{ Assignment : "assigns"
@@ -770,7 +782,7 @@ erDiagram
     Quiz ||--o{ QuizSubmission : "submits"
     QuizSubmission ||--o{ StudentAnswer : "answers"
 
-    %% RAG WORKSPACE
+    %% RAG ASSISTANT (rag_workspace)
     Classroom ||--o{ RagSession : "attaches"
     RagSession ||--o{ RagChatMessage : "exchanges"
     RagSession ||--o{ RagQueryLog : "audits"
@@ -800,17 +812,17 @@ sequenceDiagram
     D-->>S: Render Pre-Join Biometric Verification Modal
 
     S->>S: 2. face-api.js verifies head yaw/pitch alignment
-    S->>N: 3. POST /attendance/verify-face/ (Base64 JPEG Frame)
-    N->>D: Route to Attendance App
-    D->>A: Invoke face_service.verify_student_face(user, frame)
-    A->>A: YuNet ONNX Face Detection (Score > 0.6)
-    A->>A: MiniFASNetV2 Anti-Spoofing (Variance > 4.0)
+    S->>N: 3. POST /attendance/face/capture/ or /meetings/verify-prejoin/ (Base64 Image)
+    N->>D: Route to Attendance / Meetings App
+    D->>A: Invoke face_service.extract_embedding() & verify match
+    A->>A: YuNet ONNX Face Detection (Score >= 0.6)
+    A->>A: ROI Variance (MIN_VAR=4.0) & Motion Differential Liveness
     A->>A: SFace ONNX 128-D Vector Extraction
     A->>DB: Fetch Encrypted StudentFaceProfile
     DB-->>A: Encrypted Vector + SHA-256 Checksum
     A->>A: Decrypt via Fernet (AES-128-CBC + HMAC-SHA256)
-    A->>A: Cosine Distance Calculation (d <= 0.363)
-    A-->>D: Verification: SUCCESS (Distance: 0.284)
+    A->>A: Cosine Similarity >= 0.363 / Distance <= 0.50
+    A-->>D: Verification: SUCCESS
     D->>DB: Log AttendanceRecord: PRESENT (Method: FACE_AI)
 
     D->>L: 4. Generate LiveKit JWT Token (Grant: room=CS101, can_publish=true)
@@ -833,8 +845,8 @@ sequenceDiagram
     participant TC as Timeline Compiler (FFmpeg)
     participant S as Local Storage
 
-    T->>N: 1. Upload Video Clip (UnifiedMediaUploader)
-    N->>D: POST /video-editing/media/upload/
+    T->>N: 1. Upload Video Clip (media_uploader.js)
+    N->>D: POST /video-editing/project/<id>/upload-asset/ (or /video-editing/chunked-upload/)
     D->>S: Save Master Raw Video Asset
     D->>R: Dispatch Tasks: generate_proxy_task & generate_waveform_task
     D-->>T: 200 OK: Asset Created (Asset ID: 88)
@@ -925,28 +937,31 @@ On Windows server environments, administrators launch the complete ecosystem wit
 .\start_app.ps1
 ```
 The startup orchestrator executes the following sequence:
-1. **Port Cleanup:** Kills stale processes occupying ports `8002`, `8008`, `7880`, `7881`, or `7882`.
-2. **IP Auto-Resolution:** Resolves the primary network adapter IPv4 address (e.g., `192.168.1.100`), dynamically appending it to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`.
-3. **Daemon Dispatch:** Spawns background background daemons with dedicated standard output and error logging:
-   - `livekit-server.exe` (WebRTC SFU on ports 7880, 7881, 7882)
-   - `waitress-serve --port=8008 streaming_service.wsgi:application` (Camera Gateway Microservice)
-   - `celery -A school_project worker -l INFO -P threads` (Celery Task Worker Fleet)
-4. **Port Health Probes:** Verifies TCP socket readiness via `Test-TcpPort` before Daphne initializes.
-5. **Daphne Ingress:** Launches Daphne on port `8002`, outputting accessible LAN and localhost URLs.
+1. **Port Cleanup:** Kills stale processes occupying ports `8002`, `8003`, `8008`, `7880`, `7881`, or `7882`.
+2. **LiveKit LAN & STUN Config (`config/livekit.yaml`):** Resolves the active primary network adapter IPv4 address, updates `node_ip` and Google STUN servers (`stun.l.google.com:19302`) in `config/livekit.yaml`, while `edumi_core/settings.py` dynamically appends detected host/LAN IPs to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`.
+3. **Migrations & Asset Compression:** Executes `manage.py migrate --noinput`, `manage.py collectstatic --noinput`, and `manage.py compress --force` (Django Compressor).
+4. **Daemon Dispatch:** Spawns background daemons with dedicated `.stdout.log` / `.stderr.log` streams in `logs/<YYYY-MM-DD>/`:
+   - `livekit-bin\livekit-server.exe` (WebRTC SFU on ports 7880, 7881, 7882)
+   - `python streaming_service/serve.py` (Daphne ASGI Camera Gateway Microservice on port 8008)
+   - `python -m celery -A edumi_core worker -l info -P threads` (Celery Task Worker Fleet)
+5. **Port Health Probes:** Verifies TCP socket readiness via `Test-TcpPort` / `Wait-ForPort` before launching the main server.
+6. **Daphne SSL Ingress:** Launches `run_ssl_server.py` (Daphne HTTPS/WSS on port `8002`), outputting accessible local and LAN URLs.
 
 ---
 
 ## 10. Verification, Diagnostics & System Telemetry
 
 ### 10.1 Daily Structured Telemetry Logging
-EduMi organizes logs into daily rotating directories via `DatedFolderRotatingFileHandler`:
+EduMi organizes logs into daily rotating directories via `DatedFolderRotatingFileHandler` and `SystemPerformanceLoggingMiddleware`:
 ```
 logs/
-└── 2026-11-16/
-    ├── access.log              # Ingress HTTP request method, path, IP, response code
-    ├── error.log               # Server-side tracebacks and exceptions
-    ├── performance.log         # Request execution latencies, resident memory usage
-    ├── security_audit.log      # Biometric anomalies, failed logins, magic-byte blocks
+└── <YYYY-MM-DD>/
+    ├── access.log              # Ingress HTTP request method, path, IP, status, device, latency
+    ├── system_errors.log       # Server-side tracebacks and Django/app errors
+    ├── performance.log         # Slow endpoint & key-path latencies, resident memory usage
+    ├── security_audit.log      # Attack signatures (SQLi/XSS/traversal), biometric & auth alerts
+    ├── activity_audit.jsonl    # Structured JSONL audit stream of HTTP requests & user context
+    ├── crash_reports.log       # Deep crash forensics with request context & tracebacks
     ├── meetings_quiz.log       # In-meeting quiz launch events and student scorecards
     └── user_interactions.log   # Tab switches, video player scrubs, UI engagements
 ```
@@ -980,13 +995,13 @@ Destroying test database for alias 'default'...
 
 | Architectural Layer | Core Technologies | Primary Responsibilities |
 |---|---|---|
-| **Presentation Tier** | HTML5, CSS3, ES6 JavaScript, Canvas API, `wavesurfer.js`, `face-api.js` | Zero-reload uploads, non-destructive timeline UX, client-side biometric pose guidance, anti-cheating event telemetry. |
-| **Ingress & Proxy Tier** | Nginx Reverse Proxy, WhiteNoise, SSL/TLS | SSL termination, HTTP/2 multiplexing, static file caching, port multiplexing, reverse proxying. |
-| **Application Tier** | Python 3.11, Django 4.2 LTS, Daphne (Twisted ASGI), Django Channels 4.0 | Business logic, relational ORM, WebSocket consumer routing, RBAC identity management, REST APIs. |
-| **Real-Time Media Tier** | LiveKit WebRTC SFU, Waitress WSGI (Port 8008), OpenCV VideoCapture | Sub-second WebRTC audio/video conferencing, 3-layer SVC simulcast, RTSP camera ingestion, MJPEG proxy. |
-| **Computer Vision Tier** | OpenCV DNN, YuNet ONNX, MiniFASNetV2, SFace ONNX (128-D) | Pre-join biometric face verification, anti-spoofing liveness verification, real-time room occupancy head-counting. |
-| **Multimedia Processing Tier**| FFmpeg 6+, FFprobe, Pillow, Dynamic GOP Transcoder, Celery 5.3 | Domain-adaptive compression (WebP, H.265, 360p proxies), non-destructive filtergraph compilation, FastStart MP4 rendering. |
-| **Persistence Tier** | PostgreSQL 15+ Enterprise, SQLite3 Resilient Fallback, Redis 7 In-Memory | ACID multi-tenant relational persistence, automated fallback, Channels pub/sub, Celery broker, sliding-window rate limiting. |
+| **Presentation Tier** | HTML5, Modular CSS/JS Bundles, Django Compressor, Hotwired Turbo 8, Canvas API, `face-api.js` | Role-isolated bundles (`admin`/`teacher`/`student`), zero-reload uploads, non-destructive timeline UX, client-side biometric pose guidance, anti-cheating telemetry. |
+| **Ingress & Proxy Tier** | Nginx Reverse Proxy, WhiteNoise, SSL/TLS | SSL termination, Gzip/Brotli compression, X-Accel-Redirect, static file caching, port multiplexing, reverse proxying. |
+| **Application Tier** | Python 3.11+, Django 4.2.9 LTS, Daphne (Twisted ASGI), Django Channels 4.0 | Business logic, relational ORM, WebSocket consumer routing, granular 7-flag RBAC, REST APIs. |
+| **Real-Time Media Tier** | LiveKit WebRTC SFU, Daphne ASGI Camera Gateway (Port 8008), OpenCV VideoCapture | Sub-second WebRTC audio/video conferencing, 3-layer SVC simulcast, RTSP & mobile camera ingestion, async MJPEG proxy. |
+| **Computer Vision Tier** | OpenCV DNN, YuNet ONNX, SFace ONNX (128-D), HOG + Haar Cascades | Pre-join biometric face verification, ROI variance & motion liveness verification, landmark attention estimation, real-time room head-counting. |
+| **Multimedia Processing Tier**| FFmpeg 6+, FFprobe, Pillow, Dynamic GOP Transcoder, Celery 5.3 | Domain-adaptive compression (WebP, H.265, 360p proxies), non-destructive filtergraph compilation, FastStart MP4 rendering, Celery Beat health checks. |
+| **Persistence Tier** | PostgreSQL 15+ Enterprise, SQLite3 Resilient Fallback, Redis 7 In-Memory | ACID multi-tenant relational persistence, automated TCP-probed fallback, Channels pub/sub, Celery broker, resilient `cached_db` sessions, rate limiting. |
 
 ---
 

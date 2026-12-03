@@ -960,6 +960,9 @@
                                             window.addEventListener('beforeunload', function () {
                                                 if (timerId) clearInterval(timerId);
                                             });
+                                            document.addEventListener('turbo:before-cache', function () {
+                                                if (timerId) clearInterval(timerId);
+                                            });
 
                                             if (window.lucide) lucide.createIcons();
                                         })();

@@ -55,12 +55,10 @@ urlpatterns = [
 handler404 = 'accounts.views.error_404'
 handler500 = 'accounts.views.error_500'
 
-# Serve uploaded media files (profile pictures, cover photos, recorded videos, etc.)
-# WhiteNoise handles static files from STATIC_ROOT, but django.views.static.serve
-# is required to serve uploaded media files from MEDIA_ROOT regardless of DEBUG setting.
+# Serve uploaded media files and safe static assets
 urlpatterns += [
-    re_path(r'^media/(?P<path>.*)$', protected_media_serve, name='protected_media'),
-    re_path(r'^static/(?P<path>.*)$', safe_static_serve, name='safe_static_serve'),
+    re_path(r'^media/(?P<path>(?!.*\.\.)[^\s\\]+)$', protected_media_serve, name='protected_media'),
+    re_path(r'^static/(?P<path>(?!.*\.\.)[^\s\\]+)$', safe_static_serve, name='safe_static_serve'),
 ]
 
 

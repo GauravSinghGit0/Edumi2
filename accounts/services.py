@@ -5,7 +5,6 @@ Contains business logic for profile management and dashboards.
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.utils import timezone
-from meetings.models import Meeting
 import logging
 
 User = get_user_model()
@@ -36,31 +35,78 @@ def get_teacher_stats(user):
     if cached_data:
         return cached_data
 
-    # Get total students: count all students in teacher's classrooms
-    from meetings.models import Classroom, ClassroomMembership
+    from meetings.models import Classroom, ClassroomMembership, Meeting
+    from attendance.models import AttendanceRecord, StudentFaceProfile
+    from datetime import timedelta
+    from django.db.models import Count, Q
+
     teacher_classrooms = Classroom.objects.filter(teacher=user)
+    total_courses = teacher_classrooms.count()
     total_students = ClassroomMembership.objects.filter(
         classroom__in=teacher_classrooms,
         status='approved'
     ).values_list('student', flat=True).distinct().count()
 
+    pending_enrollments = ClassroomMembership.objects.filter(
+        classroom__in=teacher_classrooms,
+        status='pending'
+    ).count()
+
     # Get today's meetings
-    today = timezone.now().date()
+    now = timezone.now()
+    today = now.date()
     today_meetings = Meeting.objects.filter(
         teacher=user,
         scheduled_time__date=today
-    ).order_by('scheduled_time')
+    ).select_related('classroom').order_by('scheduled_time')
+
+    total_meetings = Meeting.objects.filter(teacher=user).count()
+    live_meetings = Meeting.objects.filter(teacher=user, status='live').count()
+    scheduled_meetings = Meeting.objects.filter(teacher=user, status='scheduled').count()
+    completed_meetings = Meeting.objects.filter(teacher=user, status='ended').count()
+
+    # Active classrooms preview (up to 4)
+    active_classrooms_list = (
+        Classroom.objects.filter(teacher=user, is_active=True)
+        .annotate(
+            approved_count=Count('memberships', filter=Q(memberships__status='approved'))
+        )
+        .order_by('-created_at')[:4]
+    )
+
+    # 14-day attendance rate across teacher's meetings
+    recent_att = AttendanceRecord.objects.filter(
+        meeting__teacher=user,
+        date__gte=today - timedelta(days=14)
+    )
+    total_att = recent_att.count()
+    if total_att > 0:
+        present_att = recent_att.filter(status__in=['present', 'late']).count()
+        attendance_rate = round((present_att / total_att) * 100, 1)
+    else:
+        attendance_rate = 0.0
+
+    profile = getattr(user, 'userprofile', None)
+    face_registered = StudentFaceProfile.objects.filter(student=user, is_active=True).exists()
+    department = getattr(profile, 'department', '') or 'Faculty Department'
 
     data = {
-        'total_meetings': Meeting.objects.filter(teacher=user, classroom__isnull=True).count(),
-        'live_meetings': Meeting.objects.filter(teacher=user, status='live', classroom__isnull=True).count(),
-        'scheduled_meetings': Meeting.objects.filter(teacher=user, status='scheduled', classroom__isnull=True).count(),
-        'completed_meetings': Meeting.objects.filter(teacher=user, status='ended', classroom__isnull=True).count(),
+        'total_courses': total_courses,
+        'total_meetings': total_meetings,
+        'live_meetings': live_meetings,
+        'scheduled_meetings': scheduled_meetings,
+        'completed_meetings': completed_meetings,
         'total_students': total_students,
+        'pending_enrollments': pending_enrollments,
+        'attendance_rate': attendance_rate,
         'today_meetings': today_meetings,
+        'active_classrooms_list': active_classrooms_list,
+        'face_registered': face_registered,
+        'department': department,
+        'hero_subtitle': f"Welcome back. You have {scheduled_meetings} active session{'s' if scheduled_meetings != 1 else ''} scheduled.",
     }
 
-    cache.set(cache_key, data, 60)  # Cache for 60 seconds
+    cache.set(cache_key, data, 15)  # Cache for 15 seconds
     return data
 
 def get_student_stats(user):

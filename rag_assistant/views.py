@@ -40,12 +40,14 @@ def rag_workspace_view(request):
     classroom_filter = request.GET.get('classroom', '').strip()
     selected_material_ids_raw = request.GET.get('materials', '').strip()
 
+    active_classroom = None
     materials = StudyMaterial.objects.filter(
         classroom__in=classrooms,
         is_published=True
     ).select_related('classroom', 'unit').order_by('-created_at')
 
     if classroom_filter and classroom_filter.isdigit():
+        active_classroom = classrooms.filter(id=int(classroom_filter)).first()
         materials = materials.filter(classroom_id=int(classroom_filter))
 
     # Pre-selected material IDs from query string
@@ -61,6 +63,7 @@ def rag_workspace_view(request):
         'materials': materials,
         'is_teacher': is_teacher,
         'current_classroom': classroom_filter,
+        'active_classroom': active_classroom,
         'initial_selected_ids': initial_selected_ids,
         'total_materials_count': materials.count(),
     })

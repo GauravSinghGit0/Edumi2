@@ -5,20 +5,42 @@ from .models import ClassroomMembership
 
 def get_classroom_detail_context(classroom, user):
     """Get context for classroom detail view based on user role."""
-    is_teacher = classroom.teacher == user
+    is_admin = bool(user.is_superuser or user.is_staff or (hasattr(user, 'userprofile') and user.userprofile.user_type == 'admin'))
+    is_teacher = (classroom.teacher == user) or is_admin
     is_approved_student = ClassroomMembership.objects.filter(
         classroom=classroom,
         student=user,
         status='approved'
     ).exists()
     
-    if not (is_teacher or is_approved_student):
+    if not (is_teacher or is_approved_student or is_admin):
         return None
     
+    if is_admin:
+        breadcrumbs = [
+            {'title': 'Control Center', 'url': 'admin_panel', 'icon': 'layout-dashboard'},
+            {'title': 'Courses', 'url': 'admin_all_classrooms', 'icon': 'book-open'},
+            {'title': classroom.title},
+        ]
+    elif is_teacher:
+        breadcrumbs = [
+            {'title': 'Dashboard', 'url': 'teacher_dashboard', 'icon': 'layout-dashboard'},
+            {'title': 'My Classrooms', 'url': 'teacher_classrooms', 'icon': 'school'},
+            {'title': classroom.title},
+        ]
+    else:
+        breadcrumbs = [
+            {'title': 'Student Hub', 'url': 'student_dashboard', 'icon': 'layout-dashboard'},
+            {'title': 'Classrooms', 'url': 'student_classrooms', 'icon': 'school'},
+            {'title': classroom.title},
+        ]
+
     context = {
         'classroom': classroom,
         'is_teacher': is_teacher,
+        'is_admin': is_admin,
         'active_meeting': classroom.get_active_meeting(),
+        'breadcrumbs': breadcrumbs,
     }
     
     # Get or create group conversation and fetch messages

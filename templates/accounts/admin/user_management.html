@@ -4,7 +4,81 @@
 {% block page_title %}User Directory & Faculty Management | EduMi Admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/admin_modern.css' %}">
+<style>
+    /* Filter Form Layout */
+    .user-filter-form {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: 0.75rem;
+        align-items: center;
+    }
+
+    .filter-row-top {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        flex-wrap: wrap;
+        grid-column: 1 / -1;
+    }
+
+    .filter-input {
+        height: 38px;
+        padding: 0.5rem 0.75rem;
+        border-radius: var(--radius-md, 0.5rem);
+        border: 1px solid var(--color-border, #cbd5e1);
+        background: var(--color-bg-app, #f8fafc);
+        color: var(--color-text-main, #0f172a);
+        font-size: 0.875rem;
+        outline: none;
+        transition: all 0.2s ease;
+    }
+
+    .filter-input:focus {
+        border-color: var(--color-primary, #8b5cf6);
+        box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+    }
+
+    .date-range-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        white-space: nowrap;
+    }
+
+    .date-range-wrapper input {
+        min-width: 140px;
+    }
+
+    @media (max-width: 1200px) {
+        .user-filter-form {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .filter-row-top {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .admin-search-wrapper {
+            min-width: 100% !important;
+        }
+
+        .filter-input {
+            width: 100%;
+        }
+
+        .date-range-wrapper {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .date-range-wrapper input {
+            width: 100%;
+        }
+    }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -61,49 +135,51 @@
 
     <!-- Filter & Live Search Bar -->
     <div class="admin-card" style="margin-bottom: 1.25rem; padding: 1rem 1.25rem;">
-        <form id="filterForm" method="GET" action="" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;" onsubmit="event.preventDefault(); applyFilters();">
+        <form id="filterForm" method="GET" action="" class="user-filter-form" onsubmit="event.preventDefault(); applyFilters();">
             <input type="hidden" name="tab" id="filterTab" value="{{ active_tab }}">
             <input type="hidden" name="sort" id="filterSort" value="{{ sort_by }}">
             <input type="hidden" name="dir" id="filterDir" value="{{ sort_dir }}">
             <input type="hidden" name="view" id="filterView" value="{{ view_mode }}">
             <input type="hidden" name="page" id="filterPage" value="{{ page_obj.number|default:1 }}">
 
-            <!-- Search input -->
-            <div class="admin-search-wrapper" style="min-width: 260px; flex: 1;">
-                <i data-lucide="search"></i>
-                <input type="text" name="q" id="searchQueryInput" value="{{ search_query|default:'' }}"
-                    placeholder="Search name, email, username, student/faculty ID..." class="admin-search-input"
-                    oninput="debounceSearch()">
+            <div class="filter-row-top">
+                <!-- Search input -->
+                <div class="admin-search-wrapper" style="flex: 1; min-width: 260px; max-width: 400px;">
+                    <i data-lucide="search"></i>
+                    <input type="text" name="q" id="searchQueryInput" value="{{ search_query|default:'' }}"
+                        placeholder="Search name, email, username, student/faculty ID..." class="admin-search-input"
+                        oninput="debounceSearch()">
+                </div>
+
+                <!-- Status Filter -->
+                <select name="status" id="statusFilterSelect" class="filter-input" style="min-width: 140px; max-width: 160px;" onchange="applyFilters()">
+                    <option value="all" {% if active_status == 'all' %}selected{% endif %}>All Statuses</option>
+                    <option value="active" {% if active_status == 'active' %}selected{% endif %}>Active Only</option>
+                    <option value="suspended" {% if active_status == 'suspended' or active_status == 'inactive' %}selected{% endif %}>Suspended Only</option>
+                    <option value="verified" {% if active_status == 'verified' %}selected{% endif %}>Verified Only</option>
+                </select>
+
+                <!-- Department Filter -->
+                {% if departments %}
+                <select name="dept" id="deptFilterSelect" class="filter-input" style="min-width: 150px; max-width: 180px;" onchange="applyFilters()">
+                    <option value="all" {% if active_dept == 'all' or not active_dept %}selected{% endif %}>All Departments</option>
+                    {% for dept in departments %}
+                    <option value="{{ dept }}" {% if active_dept == dept %}selected{% endif %}>{{ dept }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+
+                <!-- Joined Date Range Filter -->
+                <div class="date-range-wrapper">
+                    <input type="date" name="joined_from" id="joinedFromInput" value="{{ joined_from|default:'' }}" class="filter-input" title="Joined from" onchange="applyFilters()">
+                    <span style="color:var(--color-text-muted);font-size:0.875rem;">to</span>
+                    <input type="date" name="joined_to" id="joinedToInput" value="{{ joined_to|default:'' }}" class="filter-input" title="Joined to" onchange="applyFilters()">
+                </div>
+
+                <button type="button" class="btn-action-sm btn-action-secondary" onclick="resetAllFilters()" title="Reset all filters">
+                    <i data-lucide="rotate-ccw" style="width:13px;height:13px;"></i> Reset
+                </button>
             </div>
-
-            <!-- Status Filter -->
-            <select name="status" id="statusFilterSelect" class="filter-input" style="min-width: 140px;" onchange="applyFilters()">
-                <option value="all" {% if active_status == 'all' %}selected{% endif %}>All Statuses</option>
-                <option value="active" {% if active_status == 'active' %}selected{% endif %}>Active Only</option>
-                <option value="suspended" {% if active_status == 'suspended' or active_status == 'inactive' %}selected{% endif %}>Suspended Only</option>
-                <option value="verified" {% if active_status == 'verified' %}selected{% endif %}>Verified Only</option>
-            </select>
-
-            <!-- Department Filter -->
-            {% if departments %}
-            <select name="dept" id="deptFilterSelect" class="filter-input" style="min-width: 170px;" onchange="applyFilters()">
-                <option value="all" {% if active_dept == 'all' or not active_dept %}selected{% endif %}>All Departments</option>
-                {% for dept in departments %}
-                <option value="{{ dept }}" {% if active_dept == dept %}selected{% endif %}>{{ dept }}</option>
-                {% endfor %}
-            </select>
-            {% endif %}
-
-            <!-- Joined Date Range Filter -->
-            <div style="display:flex;align-items:center;gap:0.35rem;">
-                <input type="date" name="joined_from" id="joinedFromInput" value="{{ joined_from|default:'' }}" class="filter-input" title="Joined from" onchange="applyFilters()" style="font-size:0.8rem;padding:0.4rem 0.6rem;">
-                <span style="color:var(--color-text-muted);font-size:0.8rem;">to</span>
-                <input type="date" name="joined_to" id="joinedToInput" value="{{ joined_to|default:'' }}" class="filter-input" title="Joined to" onchange="applyFilters()" style="font-size:0.8rem;padding:0.4rem 0.6rem;">
-            </div>
-
-            <button type="button" class="btn-action-sm btn-action-secondary" onclick="resetAllFilters()" title="Reset all filters">
-                <i data-lucide="rotate-ccw" style="width:13px;height:13px;"></i> Reset
-            </button>
         </form>
     </div>
 

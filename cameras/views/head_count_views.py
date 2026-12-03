@@ -61,29 +61,17 @@ def head_count_dashboard(request):
     return render(request, 'cameras/headcount/head_count_dashboard.html', context)
 
 
-@login_required
-def start_head_count(request, camera_type, camera_id):
-    """Start head counting session - proxies request to dedicated camera service"""
-    # Check permissions first
-    if camera_type in ['rtsp', 'mobile']:
-        camera = get_object_or_404(Camera, id=camera_id)
-    else:
+def _proxy_head_count_command(request, camera_type, camera_id, action, params=None):
+    """Validate camera access and proxy start/stop head-count commands to the camera service."""
+    if camera_type not in ['rtsp', 'mobile']:
         return JsonResponse({'error': 'Invalid camera type'}, status=400)
 
-    if not can_view_camera(request.user, camera):
-        return JsonResponse({'error': 'Permission denied'}, status=403)
-
-    # Prepare parameters for the microservice
-    classroom_id = request.POST.get('classroom_id') or request.GET.get('classroom_id') or ''
-    interval = request.POST.get('interval') or request.GET.get('interval') or '30'
+    camera = get_object_or_404(Camera, id=camera_id)
+    if not camera.has_permission(request.user):
+        return JsonResponse({'error': 'Permission denied: instructor or admin camera access required.'}, status=403)
 
     try:
-        service_url = f'http://localhost:8003/head-count/start/{camera_type}/{camera_id}/'
-        params = {
-            'user_id': request.user.id,
-            'classroom_id': classroom_id,
-            'interval': interval
-        }
+        service_url = f'http://localhost:8003/head-count/{action}/{camera_type}/{camera_id}/'
         response = requests.get(service_url, params=params, timeout=10)
         return JsonResponse(response.json(), status=response.status_code)
     except Exception as e:
@@ -91,20 +79,42 @@ def start_head_count(request, camera_type, camera_id):
 
 
 @login_required
+def start_head_count(request, camera_type, camera_id):
+    """Start head counting session - proxies request to dedicated camera service"""
+    classroom_id = request.POST.get('classroom_id') or request.GET.get('classroom_id') or ''
+    interval = request.POST.get('interval') or request.GET.get('interval') or '30'
+    return _proxy_head_count_command(
+        request,
+        camera_type,
+        camera_id,
+        action='start',
+        params={
+            'user_id': request.user.id,
+            'classroom_id': classroom_id,
+            'interval': interval,
+        },
+    )
+
+
+@login_required
 def stop_head_count(request, camera_type, camera_id):
     """Stop head counting session - proxies request to dedicated camera service"""
-    try:
-        service_url = f'http://localhost:8003/head-count/stop/{camera_type}/{camera_id}/'
-        response = requests.get(service_url, timeout=10)
-        return JsonResponse(response.json(), status=response.status_code)
-    except Exception as e:
-        return JsonResponse({'error': f'Camera service error: {str(e)}'}, status=500)
+    return _proxy_head_count_command(request, camera_type, camera_id, action='stop')
 
 
 @login_required
 def head_count_logs(request):
     """View head count logs with filtering"""
-    logs = HeadCountLog.objects.all()
+    from django.core.exceptions import PermissionDenied
+
+    if is_admin(request.user):
+        allowed_camera_ids = Camera.objects.values_list('id', flat=True)
+    elif hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'teacher':
+        allowed_camera_ids = CameraPermission.objects.filter(teacher=request.user).values_list('camera_id', flat=True)
+    else:
+        raise PermissionDenied("Access restricted to faculty and administrators.")
+
+    logs = HeadCountLog.objects.filter(camera_id__in=allowed_camera_ids)
 
     # Filter by camera type
     camera_type = request.GET.get('camera_type')
@@ -174,7 +184,12 @@ def head_count_logs(request):
 @login_required
 def head_count_log_detail(request, log_id):
     """View details of a specific head count log"""
+    from django.core.exceptions import PermissionDenied
+
     log = get_object_or_404(HeadCountLog, id=log_id)
+    if not is_admin(request.user):
+        if not (hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'teacher' and CameraPermission.objects.filter(camera_id=log.camera_id, teacher=request.user).exists()):
+            raise PermissionDenied("Permission denied to view this head count log.")
 
     context = {
         'log': log,
@@ -185,7 +200,16 @@ def head_count_log_detail(request, log_id):
 @login_required
 def head_count_session_history(request):
     """View history of head counting sessions"""
-    sessions = HeadCountSession.objects.all()
+    from django.core.exceptions import PermissionDenied
+
+    if is_admin(request.user):
+        allowed_camera_ids = Camera.objects.values_list('id', flat=True)
+    elif hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'teacher':
+        allowed_camera_ids = CameraPermission.objects.filter(teacher=request.user).values_list('camera_id', flat=True)
+    else:
+        raise PermissionDenied("Access restricted to faculty and administrators.")
+
+    sessions = HeadCountSession.objects.filter(camera_id__in=allowed_camera_ids)
 
     # Filter by status
     status = request.GET.get('status')
@@ -209,6 +233,14 @@ def head_count_session_history(request):
 @login_required
 def head_count_api(request, camera_type, camera_id):
     """API endpoint to get current head count for a camera"""
+    if camera_type in ['rtsp', 'mobile']:
+        camera = get_object_or_404(Camera, id=camera_id)
+    else:
+        return JsonResponse({'error': 'Invalid camera type'}, status=400)
+
+    if not can_view_camera(request.user, camera):
+        return JsonResponse({'error': 'Permission denied'}, status=403)
+
     current_count = head_count_manager.get_current_count(camera_type, camera_id)
     is_active = head_count_manager.is_session_active(camera_type, camera_id)
 
@@ -223,13 +255,22 @@ def head_count_api(request, camera_type, camera_id):
 @login_required
 def head_count_report(request):
     """Generate head count reports - class-wise, day-wise, time-wise"""
+    from django.core.exceptions import PermissionDenied
+
+    if is_admin(request.user):
+        allowed_camera_ids = Camera.objects.values_list('id', flat=True)
+    elif hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'teacher':
+        allowed_camera_ids = CameraPermission.objects.filter(teacher=request.user).values_list('camera_id', flat=True)
+    else:
+        raise PermissionDenied("Access restricted to faculty and administrators.")
+
     # Get filter parameters
     report_type = request.GET.get('report_type', 'daily')
     classroom_id = request.GET.get('classroom')
     date_from = request.GET.get('date_from')
     date_to = request.GET.get('date_to')
 
-    logs = HeadCountLog.objects.all()
+    logs = HeadCountLog.objects.filter(camera_id__in=allowed_camera_ids)
 
     # Apply filters
     if classroom_id:

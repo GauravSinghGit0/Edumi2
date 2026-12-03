@@ -7,32 +7,37 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>{% block page_title %}{% block title %}Edumi - Educational Management System{% endblock %}{% endblock %}</title>
+    <title>{% block page_title %}{% block title %}Edumi - Educational Management System{% endblock %}{% endblock %}
+    </title>
     {% load static %}
     <link rel="icon" href="{% static 'images/favicon.svg' %}" type="image/svg+xml">
     {% load compress %}
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    {% compress css %}
-    <link rel="stylesheet" href="{% static 'css/design_tokens.css' %}">
-    <link rel="stylesheet" href="{% static 'css/responsive_global.css' %}">
-    <link rel="stylesheet" href="{% static 'css/modern_design.css' %}">
-    <link rel="stylesheet" href="{% static 'css/sidebar.css' %}">
-    <link rel="stylesheet" href="{% static 'css/base.css' %}">
-    <link rel="stylesheet" href="{% static 'css/main.css' %}">
-    <link rel="stylesheet" href="{% static 'css/classroom_card.css' %}">
-    <link rel="stylesheet" href="{% static 'css/attendance.css' %}">
-        <link rel="stylesheet" href="{% static 'css/admin_modern.css' %}">
-    {% endcompress %}
+
+    <!-- ── 1. CORE APPLICATION CSS BUNDLE (Design Tokens, Reset, Shell, Toasts) ── -->
+    <link rel="stylesheet" href="{% static 'css/bundles/common.bundle.css' %}?v={{ timestamp|default:'1.0' }}">
+
+    <!-- ── 2. ROLE-SEPARATED CSS BUNDLE (Strict Browser Isolation - Zero Leaks) ── -->
+    {% if request.user.is_superuser or request.user.userprofile.user_type == 'admin' %}
+    <!-- ADMIN ONLY STYLES (Admin Panels, KPIs, Drawers, Modals, Command Palette) -->
+    <link rel="stylesheet" href="{% static 'css/bundles/admin.bundle.css' %}?v={{ timestamp|default:'1.0' }}">
+    {% elif request.user.userprofile.user_type == 'teacher' %}
+    <!-- TEACHER ONLY STYLES (Faculty Hub, Classroom Manager, Meeting Panels) -->
+    <link rel="stylesheet" href="{% static 'css/bundles/teacher.bundle.css' %}?v={{ timestamp|default:'1.0' }}">
+    {% elif request.user.userprofile.user_type == 'student' %}
+    <!-- STUDENT ONLY STYLES (Student Portal, Course Cards, Academic Bulletin) -->
+    <link rel="stylesheet" href="{% static 'css/bundles/student.bundle.css' %}?v={{ timestamp|default:'1.0' }}">
+    {% endif %}
     {% block extra_css %}{% endblock %}
 
     <!-- Hotwired Turbo for seamless navigation (no full page reloads) -->
     <script type="module" src="https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.5/dist/turbo.es2017-esm.js"></script>
     <script>
         // Enterprise Production Console Guard: silences noisy developer logs for end users
-        (function() {
+        (function () {
             if (!window.localStorage || localStorage.getItem('edumi_debug') !== 'true') {
-                const noop = function() {};
+                const noop = function () { };
                 window.console.log = noop;
                 window.console.debug = noop;
                 window.console.info = noop;
@@ -41,7 +46,7 @@
         })();
 
         // Apply theme immediately to document root to avoid light-mode flash
-        (function() {
+        (function () {
             const savedTheme = localStorage.getItem('theme');
             if (savedTheme === 'dark') {
                 document.documentElement.classList.add('dark-mode');
@@ -144,11 +149,11 @@
                 currentItems.forEach((item) => {
                     const itemHref = item.getAttribute('href');
                     const matchingNewItem = Array.from(newItems).find(ni => ni.getAttribute('href') === itemHref);
-                    
+
                     if (matchingNewItem) {
                         const curBadge = item.querySelector('.sidebar-nav-badge');
                         const newBadge = matchingNewItem.querySelector('.sidebar-nav-badge');
-                        
+
                         if (curBadge && newBadge) {
                             if (curBadge.textContent !== newBadge.textContent) {
                                 curBadge.textContent = newBadge.textContent;
@@ -196,7 +201,7 @@
         document.addEventListener('turbo:frame-missing', (event) => {
             event.preventDefault();
             // Fallback cleanly to full page visit when a frame target isn't found in response
-            const targetUrl = (event.detail && event.detail.response && event.detail.response.url) 
+            const targetUrl = (event.detail && event.detail.response && event.detail.response.url)
                 || (event.detail && event.detail.visit && typeof event.detail.visit === 'string' ? event.detail.visit : null)
                 || (event.detail && event.detail.url);
             if (targetUrl) {
@@ -216,15 +221,22 @@
             }
         });
     </script>
+    <script>
+        window.EdumiContext = {
+            userId: "{{ request.user.id|default:'' }}",
+            username: "{{ request.user.username|default:'' }}",
+            userRole: "{% if request.user.is_superuser or request.user.userprofile.user_type == 'admin' %}admin{% elif request.user.userprofile.user_type == 'teacher' %}teacher{% elif request.user.userprofile.user_type == 'student' %}student{% else %}guest{% endif %}"
+        };
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{% static 'js/main.js' %}"></script>
-    <script src="{% static 'js/eyes.js' %}"></script>
+    <!-- Core Application Bundle (Shell, Toasts, CSRF fetch, Navigation, Websockets) -->
+    <script src="{% static 'js/bundles/common.bundle.js' %}?v={{ timestamp|default:'1.0' }}"></script>
 </head>
 
 <body>
     <script>
         // Apply theme immediately to body before any parsing to prevent FOUC
-        (function() {
+        (function () {
             const savedTheme = localStorage.getItem('theme');
             if (savedTheme === 'dark') {
                 document.body.classList.add('dark-mode');
@@ -234,7 +246,7 @@
     {% if user.is_authenticated %}
     {% include 'components/topbar.html' %}
     {% include 'components/sidebar.html' %}
-    
+
     <div class="app-container" style="padding-top: var(--topbar-height);">
         <!-- Main Content -->
         <main class="main-content">
@@ -243,14 +255,14 @@
             <div class="content-area">
                 {% if messages %}
                 <script>
-                    (function() {
+                    (function () {
                         function renderMessages() {
                             {% for message in messages %}
-                                showToast(
-                                    "{% if message.tags == 'error' %}Error{% elif message.tags == 'success' %}Success{% elif message.tags == 'warning' %}Warning{% else %}Notice{% endif %}",
-                                    "{{ message|escapejs }}",
-                                    "{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}"
-                                );
+                            showToast(
+                                "{% if message.tags == 'error' %}Error{% elif message.tags == 'success' %}Success{% elif message.tags == 'warning' %}Warning{% else %}Notice{% endif %}",
+                                "{{ message|escapejs }}",
+                                "{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}"
+                            );
                             {% endfor %}
                         }
                         if (document.readyState === 'loading') {
@@ -270,678 +282,31 @@
             {% include 'components/admin/confirm_modal.html' %}
         </main>
     </div>
-
-    {% compress js %}
-    <script>
-        // Mobile Sidebar
-        function openMobileSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebarOverlay');
-            if (sidebar && overlay) {
-                sidebar.classList.add('mobile-open');
-                overlay.classList.add('active');
-                document.body.style.overflow = 'hidden';
-            }
-        }
-
-        function closeMobileSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebarOverlay');
-            if (sidebar && overlay) {
-                sidebar.classList.remove('mobile-open');
-                overlay.classList.remove('active');
-                document.body.style.overflow = '';
-            }
-        }
-
-        // Close mobile sidebar on window resize
-        window.addEventListener('resize', function () {
-            if (window.innerWidth > 768) {
-                closeMobileSidebar();
-            }
-        });
-
-
-
-        // Notification Dropdown Toggle
-        function toggleNotifications(event) {
-            if (event) {
-                event.preventDefault();
-                event.stopPropagation();
-            }
-            const dropdown = document.getElementById('notificationDropdown');
-            const isShowing = dropdown.classList.contains('show');
-
-            if (!isShowing) {
-                dropdown.classList.add('show');
-                loadRecentNotifications();
-            } else {
-                dropdown.classList.remove('show');
-            }
-        }
-
-        // Robust Industry Standard API Client Helper
-        async function fetchJSON(url, options = {}) {
-            const defaultHeaders = {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            };
-            const method = (options.method || 'GET').toUpperCase();
-            if (method !== 'GET') {
-                const csrfToken = getCookie('csrftoken');
-                if (csrfToken) {
-                    defaultHeaders['X-CSRFToken'] = csrfToken;
-                }
-            }
-            options.headers = { ...defaultHeaders, ...options.headers };
-
-            const response = await fetch(url, options);
-            const contentType = response.headers.get('content-type') || '';
-            let data = null;
-            if (contentType.includes('application/json')) {
-                try {
-                    data = await response.json();
-                } catch (e) {
-                    data = null;
-                }
-            }
-
-            if (!response.ok) {
-                const message = (data && data.message) || `HTTP Error ${response.status}`;
-                const err = new Error(message);
-                err.status = response.status;
-                err.data = data;
-                throw err;
-            }
-
-            return data || {};
-        }
-
-        // Load recent notifications via AJAX
-        function loadRecentNotifications() {
-            const list = document.getElementById('notificationList');
-            if (list) list.innerHTML = '<div class="notification-loading">Loading...</div>';
-
-            fetchJSON('/notifications/recent/')
-                .then(data => {
-                    const badge = document.getElementById('notificationBadge');
-                    if (badge) {
-                        if (data.unread_count > 0) {
-                            badge.textContent = data.unread_count > 99 ? '99+' : data.unread_count;
-                            badge.style.display = 'flex';
-                        } else {
-                            badge.style.display = 'none';
-                        }
-                    }
-
-                    const unreadNotifications = data.notifications ? data.notifications.filter(n => !n.is_read) : [];
-                    if (unreadNotifications.length > 0) {
-                        list.innerHTML = unreadNotifications.map(n => `
-                            <div class="notification-item ${n.is_read ? '' : 'unread'}" onclick="handleNotificationClick(event, '${n.link || '#'}', ${n.id})">
-                                <div class="notification-item-content">
-                                    <h4 class="notification-item-title">${n.title}</h4>
-                                    <p class="notification-item-message">${n.message}</p>
-                                    <span class="notification-item-time">${n.created_at}</span>
-                                </div>
-                                ${n.is_read ? '' : '<span class="unread-dot"></span>'}
-                            </div>
-                        `).join('');
-                    } else {
-                        list.innerHTML = '<div class="notification-empty" style="display:flex;flex-direction:column;align-items:center;padding:2rem 1rem;"><i data-lucide="bell-off" style="width:32px;height:32px;margin-bottom:1rem;color:var(--text-muted);opacity:0.5;"></i><span style="font-weight:500;">No new notifications</span></div>';
-                    }
-
-                    // Update lucide icons in dynamically added HTML
-                    if (window.lucide) {
-                        lucide.createIcons();
-                    }
-
-                    // Disable "Mark all read" button if there are no unread notifications
-                    const markAllBtn = document.querySelector('.mark-all-read-btn');
-                    if (markAllBtn) {
-                        if (data.unread_count > 0) {
-                            markAllBtn.disabled = false;
-                            markAllBtn.classList.remove('disabled');
-                        } else {
-                            markAllBtn.disabled = true;
-                            markAllBtn.classList.add('disabled');
-                        }
-                    }
-                })
-                .catch(error => {
-                    console.error('Error loading notifications:', error);
-                    list.innerHTML = '<div class="notification-error">Failed to load notifications</div>';
-                });
-        }
-
-        function handleNotificationClick(event, link, id) {
-            if (event) event.stopPropagation();
-
-            fetchJSON(`/notifications/mark-read/${id}/`, { method: 'POST' })
-                .catch(err => console.warn('Error marking notification read:', err))
-                .finally(() => {
-                    if (link && link !== '#') {
-                        window.location.href = link;
-                    } else {
-                        loadRecentNotifications();
-                        updateNotificationCount();
-                    }
-                });
-        }
-
-        function markAllNotificationsRead(event) {
-            if (event) event.stopPropagation();
-            fetchJSON('/notifications/mark-all-read/', { method: 'POST' })
-                .then(data => {
-                    if (data.status === 'success') {
-                        loadRecentNotifications();
-                        updateNotificationCount();
-                    }
-                })
-                .catch(error => console.error('Error marking all as read:', error));
-        }
-
-        // Helper to get CSRF token
-        function getCookie(name) {
-            let cookieValue = null;
-            if (document.cookie && document.cookie !== '') {
-                const cookies = document.cookie.split(';');
-                for (let i = 0; i < cookies.length; i++) {
-                    const cookie = cookies[i].trim();
-                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                        break;
-                    }
-                }
-            }
-            return cookieValue;
-        }
-
-        // Close dropdown when clicking outside
-        document.addEventListener('click', function (event) {
-            const dropdown = document.getElementById('notificationDropdown');
-            const btn = document.getElementById('notificationBtn');
-            if (dropdown && !dropdown.contains(event.target) && !btn.contains(event.target)) {
-                dropdown.classList.remove('show');
-            }
-        });
-
-        // Close dropdown on Escape key
-        document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape') {
-                const dropdown = document.getElementById('notificationDropdown');
-                if (dropdown && dropdown.classList.contains('show')) {
-                    dropdown.classList.remove('show');
-                }
-            }
-        });
-
-        // Notification count update
-        function updateNotificationCount(count = null) {
-            const badge = document.getElementById('notificationBadge');
-            if (!badge) return; // Silent return if badge doesn't exist in current layout
-
-            if (count !== null) {
-                if (count > 0) {
-                    badge.textContent = count > 99 ? '99+' : count;
-                    badge.style.display = 'flex';
-                } else {
-                    badge.style.display = 'none';
-                }
-                return;
-            }
-            fetchJSON('/notifications/unread-count/')
-                .then(data => {
-                    if (data.count > 0) {
-                        badge.textContent = data.count > 99 ? '99+' : data.count;
-                        badge.style.display = 'flex';
-                    } else {
-                        badge.style.display = 'none';
-                    }
-                })
-                .catch(error => console.warn('Error fetching notification count:', error));
-        }
-
-        // Real-time WebSocket connection
-        function connectNotificationWS() {
-            if (window.notificationSocket && 
-                (window.notificationSocket.readyState === WebSocket.OPEN || 
-                 window.notificationSocket.readyState === WebSocket.CONNECTING)) {
-                return;
-            }
-
-            try {
-                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-                const wsUrl = `${protocol}//${window.location.host}/ws/notifications/`;
-                const socket = new WebSocket(wsUrl);
-                window.notificationSocket = socket;
-
-                socket.onopen = function () {
-                    window.notificationReconnectAttempts = 0;
-                };
-
-                socket.onmessage = function (e) {
-                    try {
-                        const data = JSON.parse(e.data);
-                        console.log('Notification received:', data);
-
-                        if (data.type === 'new_message') {
-                            showToast(`Message from ${data.sender}`, data.message, 'info');
-                            updateNotificationCount();
-                            if (window.location.pathname.includes('/inbox/') || window.location.pathname.includes('/conversation/')) {
-                                debouncedPageRefresh();
-                            }
-                            window.dispatchEvent(new CustomEvent('new_message', { detail: data }));
-                        } else if (data.type === 'meeting_started') {
-                            showToast(`Class Started!`, `${data.title} is now LIVE.`, 'success');
-                            updateNotificationCount();
-                            debouncedPageRefresh();
-                            window.dispatchEvent(new CustomEvent('meeting_state_change', { detail: data }));
-                        } else if (data.type === 'live_status_change') {
-                            if (data.status === 'started') {
-                                showToast(`Live Lecture!`, `${data.teacher_name} is now live in ${data.camera_name}`, 'success');
-                            }
-                            if (!window.location.pathname.includes('/meetings/join/') && 
-                                !window.location.pathname.includes('/cameras/control-room/') && 
-                                !window.location.pathname.includes('/cameras/watch-live/')) {
-                                debouncedPageRefresh();
-                            }
-                            window.dispatchEvent(new CustomEvent('live_status_change', { detail: data }));
-                        } else if (data.type === 'classroom_request') {
-                            showToast(`New Join Request`, `${data.student_name} wants to join ${data.classroom_title}`, 'info');
-                            updateNotificationCount();
-                            if (window.location.pathname.includes('/classrooms/') || window.location.pathname.includes('/manage/')) {
-                                debouncedPageRefresh();
-                            }
-                        } else if (data.type === 'classroom_approved') {
-                            showToast(`Request Approved!`, `You have been added to ${data.classroom_title}`, 'success');
-                            updateNotificationCount();
-                            debouncedPageRefresh();
-                        } else if (data.type === 'meeting_scheduled') {
-                            showToast(`New Meeting`, `A new meeting "${data.title}" has been scheduled.`, 'info');
-                            updateNotificationCount();
-                            if (window.location.pathname.includes('/dashboard/') || window.location.pathname === '/') {
-                                debouncedPageRefresh();
-                            }
-                        } else if (data.type === 'meeting_cancelled') {
-                            showToast(`Meeting Cancelled`, `"${data.title}" has been cancelled.`, 'warning');
-                            updateNotificationCount();
-                            debouncedPageRefresh();
-                        } else if (data.type === 'classroom_denied') {
-                            showToast(`Join Request Denied`, `Your request for ${data.classroom_title} was denied.`, 'error');
-                            updateNotificationCount();
-                            debouncedPageRefresh();
-                        } else if (data.type === 'classroom_removed') {
-                            showToast(`Removed from Class`, `You were removed from ${data.classroom_title}.`, 'warning');
-                            updateNotificationCount();
-                            debouncedPageRefresh();
-                        } else if (data.type === 'student_joined') {
-                            showToast(`Student Joined`, `${data.student_name} joined ${data.classroom_title}`, 'success');
-                            updateNotificationCount();
-                            if (window.location.pathname.includes('/classrooms/view/')) {
-                                debouncedPageRefresh();
-                            }
-                        }
-                    } catch (err) {
-                        console.error('Error handling notification message:', err);
-                    }
-                };
-
-                let refreshTimeout = null;
-                function debouncedPageRefresh() {
-                    if (window.room && window.room.state === 'connected') return;
-                    if (window.isStreaming || window.isRecording) return;
-                    if (refreshTimeout) clearTimeout(refreshTimeout);
-                    refreshTimeout = setTimeout(() => {
-                        if (typeof Turbo !== 'undefined') {
-                            Turbo.visit(window.location.href, { action: 'replace' });
-                        } else {
-                            window.location.reload();
-                        }
-                    }, 500);
-                }
-
-                window.notificationReconnectAttempts = window.notificationReconnectAttempts || 0;
-                const maxAttempts = 5;
-
-                socket.onclose = function (e) {
-                    if (window.notificationReconnectAttempts < maxAttempts) {
-                        window.notificationReconnectAttempts++;
-                        const delay = Math.min(3000 * window.notificationReconnectAttempts, 15000);
-                        window.notificationReconnectTimer = setTimeout(connectNotificationWS, delay);
-                    }
-                };
-
-                socket.onerror = function (err) {
-                    // Suppress noisy error event when websocket is offline in dev
-                };
-            } catch (err) {
-                console.warn('Notification socket initialization skipped:', err);
-            }
-        }
-
-        // Modern Toast Notification System
-        window._lastToastSignature = window._lastToastSignature || '';
-        window._lastToastTime = window._lastToastTime || 0;
-
-        function dismissToast(toast) {
-            if (!toast || toast.classList.contains('fade-out')) return;
-            toast.classList.add('fade-out');
-            setTimeout(() => {
-                if (toast && toast.parentNode) toast.remove();
-            }, 260);
-        }
-
-        function showToast(title, message, type = 'info') {
-            // Flexible argument handling: showToast(msg, type) or showToast(title, msg, type)
-            if (arguments.length === 2 && ['success', 'info', 'warning', 'danger', 'error'].includes(arguments[1])) {
-                type = arguments[1];
-                message = '';
-            } else if (arguments.length === 1) {
-                message = '';
-                type = 'info';
-            }
-            if (type === 'error') type = 'danger';
-
-            // Deduplicate rapid identical toasts within 1.2 seconds
-            const sig = `${title}::${message}::${type}`;
-            const now = Date.now();
-            if (sig === window._lastToastSignature && (now - window._lastToastTime) < 1200) {
-                return;
-            }
-            window._lastToastSignature = sig;
-            window._lastToastTime = now;
-
-            const container = document.getElementById('toastContainer') || createToastContainer();
-
-            // Limit visible toasts to maximum 3
-            while (container.children.length >= 3) {
-                container.firstElementChild.remove();
-            }
-
-            const icons = {
-                success: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
-                danger: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>',
-                warning: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
-                info: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>'
-            };
-
-            const toast = document.createElement('div');
-            toast.className = `custom-toast ${type}`;
-            toast.setAttribute('role', 'status');
-            toast.innerHTML = `
-                <div class="toast-icon-wrap ${type}">
-                    ${icons[type] || icons.info}
-                </div>
-                <div class="toast-content">
-                    <strong class="toast-title">${title}</strong>
-                    ${message ? `<p class="toast-desc">${message}</p>` : ''}
-                </div>
-                <button type="button" class="toast-close" aria-label="Close">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            `;
-
-            const closeBtn = toast.querySelector('.toast-close');
-            if (closeBtn) {
-                closeBtn.onclick = function(e) {
-                    e.stopPropagation();
-                    dismissToast(toast);
-                };
-            }
-
-            container.appendChild(toast);
-
-            const timer = setTimeout(() => {
-                dismissToast(toast);
-            }, 3200);
-
-            toast.onmouseenter = () => clearTimeout(timer);
-            toast.onmouseleave = () => setTimeout(() => dismissToast(toast), 1500);
-        }
-
-        function createToastContainer() {
-            const container = document.createElement('div');
-            container.id = 'toastContainer';
-            container.className = 'toast-container';
-            document.body.appendChild(container);
-            return container;
-        }
-
-        // Combined App Initialization for both DomContentLoaded and Turbo Loads
-        function initializeApp() {
-            // Apply saved theme class and icons
-            const savedTheme = localStorage.getItem('theme');
-            const isDark = savedTheme === 'dark';
-            if (isDark) {
-                document.body.classList.add('dark-mode');
-                document.documentElement.classList.add('dark-mode');
-            } else {
-                document.body.classList.remove('dark-mode');
-                document.documentElement.classList.remove('dark-mode');
-            }
-            updateThemeIcons(isDark);
-
-            // Update Notification Count
-            updateNotificationCount();
-
-            // Connect WebSocket if not active
-            connectNotificationWS();
-        }
-
-        // Register initialization
-        document.addEventListener('DOMContentLoaded', initializeApp);
-        document.addEventListener('turbo:load', initializeApp);
-
-        // Clean up socket on full page unload only
-        function cleanupNotificationSocket() {
-            if (window.notificationSocket) {
-                if (window.notificationSocket.readyState === WebSocket.OPEN) {
-                    window.notificationSocket.onclose = null;
-                    window.notificationSocket.close();
-                }
-                window.notificationSocket = null;
-            }
-            if (window.notificationReconnectTimer) {
-                clearTimeout(window.notificationReconnectTimer);
-                window.notificationReconnectTimer = null;
-            }
-        }
-        window.addEventListener('beforeunload', cleanupNotificationSocket);
-
-        // Theme Toggle Logic
-        function toggleTheme() {
-            const isDark = document.body.classList.toggle('dark-mode');
-            if (isDark) {
-                document.documentElement.classList.add('dark-mode');
-            } else {
-                document.documentElement.classList.remove('dark-mode');
-            }
-            localStorage.setItem('theme', isDark ? 'dark' : 'light');
-            updateThemeIcons(isDark);
-        }
-
-        function updateThemeIcons(isDark) {
-            const sunIcon = document.getElementById('sunIcon');
-            const moonIcon = document.getElementById('moonIcon');
-            if (!sunIcon || !moonIcon) return;
-            if (isDark) {
-                sunIcon.style.display = 'block';
-                moonIcon.style.display = 'none';
-            } else {
-                sunIcon.style.display = 'none';
-                moonIcon.style.display = 'block';
-            }
-        }
-    </script>
-    {% endcompress %}
-    <style>
-        .toast-container {
-            position: fixed;
-            top: 24px;
-            right: 24px;
-            z-index: 99999;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            max-width: 380px;
-            pointer-events: none;
-        }
-
-        .custom-toast {
-            pointer-events: auto;
-            background: rgba(255, 255, 255, 0.98);
-            color: #0f172a;
-            padding: 12px 14px;
-            border-radius: 12px;
-            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
-            border: 1px solid rgba(226, 232, 240, 0.9);
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-width: 280px;
-            max-width: 360px;
-            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-            animation: toastSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-            font-family: inherit;
-        }
-
-        /* Dark mode support */
-        .dark-mode .custom-toast {
-            background: rgba(30, 41, 59, 0.98);
-            color: #f8fafc;
-            border-color: rgba(255, 255, 255, 0.1);
-            box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35);
-        }
-
-        .toast-icon-wrap {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .toast-icon-wrap.success {
-            background: #ecfdf5;
-            color: #059669;
-        }
-        .dark-mode .toast-icon-wrap.success {
-            background: rgba(16, 185, 129, 0.15);
-            color: #34d399;
-        }
-
-        .toast-icon-wrap.danger {
-            background: #fef2f2;
-            color: #dc2626;
-        }
-        .dark-mode .toast-icon-wrap.danger {
-            background: rgba(239, 68, 68, 0.15);
-            color: #f87171;
-        }
-
-        .toast-icon-wrap.warning {
-            background: #fffbeb;
-            color: #d97706;
-        }
-        .dark-mode .toast-icon-wrap.warning {
-            background: rgba(245, 158, 11, 0.15);
-            color: #fbbf24;
-        }
-
-        .toast-icon-wrap.info {
-            background: #f5f3ff;
-            color: #7c3aed;
-        }
-        .dark-mode .toast-icon-wrap.info {
-            background: rgba(124, 58, 237, 0.15);
-            color: #a78bfa;
-        }
-
-        .toast-content {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .toast-content .toast-title {
-            display: block;
-            font-size: 0.875rem;
-            font-weight: 600;
-            line-height: 1.3;
-            color: #0f172a;
-        }
-        .dark-mode .toast-content .toast-title {
-            color: #f8fafc;
-        }
-
-        .toast-content .toast-desc {
-            font-size: 0.8125rem;
-            color: #64748b;
-            margin: 2px 0 0 0;
-            line-height: 1.35;
-            word-break: break-word;
-        }
-        .dark-mode .toast-content .toast-desc {
-            color: #94a3b8;
-        }
-
-        .toast-close {
-            background: transparent;
-            border: none;
-            outline: none;
-            padding: 4px;
-            width: 26px;
-            height: 26px;
-            border-radius: 6px;
-            color: #94a3b8;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.15s ease;
-            flex-shrink: 0;
-        }
-
-        .toast-close:hover {
-            background: rgba(0, 0, 0, 0.06);
-            color: #334155;
-        }
-        .dark-mode .toast-close:hover {
-            background: rgba(255, 255, 255, 0.1);
-            color: #f1f5f9;
-        }
-
-        .custom-toast.fade-out {
-            opacity: 0;
-            transform: translateY(-8px) scale(0.96);
-            transition: all 0.25s ease;
-        }
-
-        @keyframes toastSlideIn {
-            from {
-                opacity: 0;
-                transform: translateY(-12px) scale(0.94);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
-        }
-    </style>
     {% else %}
     <!-- Not authenticated - redirect to login -->
     <script>window.location.href = "{% url 'login' %}";</script>
     {% endif %}
-    <script src="{% static 'js/identity_sync.js' %}"></script>
-    <script src="{% static 'js/classroom_card.js' %}"></script>
-    <script src="{% static 'js/telemetry.js' %}"></script>
+    <!-- Identity & Telemetry Modules -->
+    <script src="{% static 'js/core/identity.js' %}"></script>
+    <script src="{% static 'js/core/telemetry.js' %}"></script>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════
+         STRICT ROLE-BASED JAVASCRIPT BUNDLE ISOLATION (ZERO BROWSER CODE LEAKAGE)
+         ═══════════════════════════════════════════════════════════════════════ -->
+    {% if request.user.is_superuser or request.user.userprofile.user_type == 'admin' %}
+    <!-- ADMIN ONLY BUNDLE: Modals, Drawers, User Operations & Command Palette -->
+    <script src="{% static 'js/bundles/admin.bundle.js' %}?v={{ timestamp|default:'1.0' }}"></script>
+    {% include 'components/admin/command_palette.html' %}
+    {% elif request.user.userprofile.user_type == 'teacher' %}
+    <!-- TEACHER ONLY BUNDLE: Faculty Hub, Classroom Quick-Actions & Live Launchers -->
+    <script src="{% static 'js/bundles/teacher.bundle.js' %}?v={{ timestamp|default:'1.0' }}"></script>
+    {% elif request.user.userprofile.user_type == 'student' %}
+    <!-- STUDENT ONLY BUNDLE: Student Hub, Assignment Dropzone & Safeguards -->
+    <script src="{% static 'js/bundles/student.bundle.js' %}?v={{ timestamp|default:'1.0' }}"></script>
+    {% endif %}
+
     {% block extra_js %}{% endblock %}
     {% include 'components/reusable_popup.html' %}
-    {% include 'components/admin/command_palette.html' %}
     {% include 'components/lucide_icons.html' %}
 </body>
 

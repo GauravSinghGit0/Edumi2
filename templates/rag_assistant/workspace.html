@@ -5,7 +5,7 @@
 {% block title %}Digital Library / AI Workspace — EduMi{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/rag_assistant.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ai_assistant/rag_assistant.css' %}">
 <script>
     /* Synchronously lock body viewport for AI Workspace, cleanup on navigation away */
     (function () {
@@ -50,6 +50,15 @@
                         <span>Digital Library</span>
                     </a>
                 </li>
+                {% if active_classroom %}
+                <li class="aw-breadcrumb-sep">/</li>
+                <li class="aw-breadcrumb-item">
+                    <a href="{% url 'classroom_materials' active_classroom.id %}" class="aw-breadcrumb-link">
+                        <i data-lucide="school" style="width: 15px; height: 15px;"></i>
+                        <span>{{ active_classroom.title }}</span>
+                    </a>
+                </li>
+                {% endif %}
                 <li class="aw-breadcrumb-sep">/</li>
                 <li class="aw-breadcrumb-item aw-breadcrumb-item--active">
                     <i data-lucide="sparkles" style="width: 15px; height: 15px;"></i>
@@ -325,7 +334,7 @@
 
 {% block extra_js %}
 {% include 'components/lucide_icons.html' %}
-<script src="{% static 'js/rag_assistant.js' %}"></script>
+<script src="{% static 'js/modules/ai_assistant/rag_assistant.js' %}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         AW.init({

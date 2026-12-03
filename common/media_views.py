@@ -11,6 +11,8 @@ from django.http import (
     HttpResponse, HttpResponseForbidden, Http404,
     StreamingHttpResponse
 )
+from django.core.exceptions import SuspiciousFileOperation
+from django.utils._os import safe_join
 import posixpath
 from django.contrib.staticfiles import finders
 from django.views import static as django_static_serve
@@ -202,15 +204,24 @@ def protected_media_serve(request, path):
     - Nginx X-Accel-Redirect support for zero-copy reverse proxy streaming
     - Strict Content-Security-Policy and attachment disposition for dangerous content (SVG/HTML)
     """
-    media_root = os.path.abspath(str(settings.MEDIA_ROOT))
-    target_path = os.path.abspath(os.path.join(media_root, path))
+    # 1. Path traversal check (defense-in-depth)
+    if not path or '\x00' in str(path):
+        raise Http404("Invalid file path")
+    normalized_path = str(path).replace('\\', '/').strip('/')
+    if any(segment in ('..', '.') for segment in normalized_path.split('/')) or ':' in normalized_path:
+        raise Http404("Invalid file path")
 
-    # 1. Path traversal check
+    media_root = os.path.abspath(str(settings.MEDIA_ROOT))
+    try:
+        target_path = safe_join(media_root, normalized_path)
+    except (SuspiciousFileOperation, ValueError):
+        raise Http404("Invalid file path")
+
     if not target_path.startswith(media_root + os.sep) and target_path != media_root:
         raise Http404("Invalid file path")
 
     # 2. Access control (checked before existence to prevent user/file enumeration)
-    if not is_media_access_permitted(request.user, path):
+    if not is_media_access_permitted(request.user, normalized_path):
         if not (request.user and request.user.is_authenticated):
             from django.shortcuts import redirect
             return redirect('login')
@@ -223,7 +234,7 @@ def protected_media_serve(request, path):
     content_type, _ = mimetypes.guess_type(target_path)
     content_type = content_type or 'application/octet-stream'
 
-    clean_path = path.replace('\\', '/').strip('/')
+    clean_path = normalized_path
 
     # 4. Check for Nginx X-Accel-Redirect
     if getattr(settings, 'USE_X_ACCEL_REDIRECT', False):
@@ -237,35 +248,76 @@ def protected_media_serve(request, path):
 
 def safe_static_serve(request, path, **kwargs):
     """
-    Guaranteed static file serving gateway.
-    Prevents 404 errors by resolving requested assets across:
+    Guaranteed static file serving gateway with strict canonical path validation.
+    Prevents directory traversal and ensures files are ONLY served from explicitly
+    allowed static directories:
       1. settings.STATIC_ROOT (collected production staticfiles)
-      2. django.contrib.staticfiles.finders (app directories and STATICFILES_DIRS)
+      2. settings.STATICFILES_DIRS (configured static asset folders)
       3. settings.BASE_DIR / 'static' (local project static folder)
+      4. App static directories via staticfiles finders
     """
-    clean_path = posixpath.normpath(path).lstrip('/')
+    if not path:
+        raise Http404("Path not provided.")
 
-    # 1. Check STATIC_ROOT
-    if getattr(settings, 'STATIC_ROOT', None):
-        candidate = os.path.join(str(settings.STATIC_ROOT), clean_path)
-        if os.path.isfile(candidate):
-            doc_root, rel = os.path.split(candidate)
-            return django_static_serve.serve(request, rel, document_root=doc_root, **kwargs)
+    # 1. Reject traversal sequences, null bytes, backslashes, drive letters upfront
+    raw_path = str(path)
+    if '\x00' in raw_path:
+        raise Http404("Invalid file path.")
 
-    # 2. Check Staticfiles Finders (resolves across all app static directories & STATICFILES_DIRS)
+    normalized = raw_path.replace('\\', '/').strip('/')
+    parts = normalized.split('/')
+    if any(p in ('..', '.', '') for p in parts) or ':' in normalized:
+        raise Http404("Invalid static path traversal attempt.")
+
+    clean_path = posixpath.normpath(normalized)
+    if clean_path.startswith(('../', '..')):
+        raise Http404("Path traversal detected.")
+
+    # 2. Check STATIC_ROOT (production collected static directory)
+    static_root = getattr(settings, 'STATIC_ROOT', None)
+    if static_root:
+        try:
+            root_abs = os.path.abspath(str(static_root))
+            candidate = safe_join(root_abs, clean_path)
+            if candidate.startswith(root_abs + os.sep) and os.path.isfile(candidate):
+                return django_static_serve.serve(request, clean_path, document_root=root_abs, **kwargs)
+        except (SuspiciousFileOperation, ValueError):
+            pass
+
+    # 3. Check STATICFILES_DIRS (configured static directories)
+    staticfiles_dirs = getattr(settings, 'STATICFILES_DIRS', []) or []
+    for sdir in staticfiles_dirs:
+        try:
+            sdir_abs = os.path.abspath(str(sdir))
+            candidate = safe_join(sdir_abs, clean_path)
+            if candidate.startswith(sdir_abs + os.sep) and os.path.isfile(candidate):
+                return django_static_serve.serve(request, clean_path, document_root=sdir_abs, **kwargs)
+        except (SuspiciousFileOperation, ValueError):
+            pass
+
+    # 4. Check BASE_DIR / 'static' (local project static directory)
+    base_static = os.path.abspath(os.path.join(str(settings.BASE_DIR), 'static'))
+    try:
+        candidate = safe_join(base_static, clean_path)
+        if candidate.startswith(base_static + os.sep) and os.path.isfile(candidate):
+            return django_static_serve.serve(request, clean_path, document_root=base_static, **kwargs)
+    except (SuspiciousFileOperation, ValueError):
+        pass
+
+    # 5. Check Staticfiles Finders (resolves app static directories, e.g. accounts/static, meetings/static)
     try:
         found = finders.find(clean_path)
         if found and os.path.isfile(found):
-            doc_root, rel = os.path.split(found)
-            return django_static_serve.serve(request, rel, document_root=doc_root, **kwargs)
-    except Exception:
+            found_abs = os.path.abspath(found)
+            base_dir_abs = os.path.abspath(str(settings.BASE_DIR))
+            # Verify the resolved file is strictly located inside a 'static' or 'staticfiles' folder
+            # within the project or an installed app, never escaping the project root
+            norm_found = found_abs.replace('\\', '/')
+            if found_abs.startswith(base_dir_abs + os.sep) and ('/static/' in norm_found or '/staticfiles/' in norm_found):
+                doc_root, rel = os.path.split(found_abs)
+                return django_static_serve.serve(request, rel, document_root=doc_root, **kwargs)
+    except (SuspiciousFileOperation, ValueError, Exception):
         pass
-
-    # 3. Check BASE_DIR / 'static'
-    local_static = os.path.join(str(settings.BASE_DIR), 'static', clean_path)
-    if os.path.isfile(local_static):
-        doc_root, rel = os.path.split(local_static)
-        return django_static_serve.serve(request, rel, document_root=doc_root, **kwargs)
 
     raise Http404(f"Static file '{clean_path}' could not be found.")
 

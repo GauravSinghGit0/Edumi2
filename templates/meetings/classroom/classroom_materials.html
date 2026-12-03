@@ -5,17 +5,18 @@
 {% block title %}Study Materials — {{ classroom.title }} — EduMi{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/study_materials.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/classroom/study_materials.css' %}">
 {% endblock %}
 
 {% block content %}
 <div class="materials-hub-container">
+    {% if breadcrumbs %}
+    {% include "components/breadcrumbs.html" with crumbs=breadcrumbs %}
+    {% endif %}
+
     <!-- Header Banner -->
     <div style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%); border-radius: 1.25rem; padding: 2rem 2.5rem; color: white; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.5rem;">
         <div>
-            <div style="font-size: 0.75rem; font-weight: 700; color: rgba(255,255,255,0.7); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.25rem;">
-                <a href="{% url 'classroom_detail' classroom.id %}" style="color: white; text-decoration: underline;">{{ classroom.title }}</a> / DIGITAL LIBRARY
-            </div>
             <h1 style="margin: 0 0 0.5rem 0; font-size: 1.875rem; font-weight: 800;">Study Materials & Resources</h1>
             <p style="margin: 0; color: rgba(255,255,255,0.8); font-size: 0.875rem;">
                 Browse lecture notes, slides, reference textbooks, and video recordings indexed for this course.
@@ -196,5 +197,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/study_materials.js' %}"></script>
+<script src="{% static 'js/modules/classroom/study_materials.js' %}"></script>
 {% endblock %}

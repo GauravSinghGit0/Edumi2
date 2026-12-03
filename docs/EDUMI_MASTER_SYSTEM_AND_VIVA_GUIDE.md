@@ -15,15 +15,15 @@
 3. [Technology Stack Matrix](#3-technology-stack-matrix)
 4. [Deep-Dive Subsystem Audit (All 10 Core Modules)](#4-deep-dive-subsystem-audit-all-10-core-modules)
    - 4.1 [Accounts & Identity Access Management (`accounts/`)](#41-accounts--identity-access-management-accounts)
-   - 4.2 [Virtual Classrooms & Real-Time WebRTC (`meetings/`)](#42-virtual-classrooms--real-time-webrtc-meetings)
+   - 4.2 [Academics, Virtual Classrooms & Real-Time WebRTC (`academics/`, `meetings/`, `course_materials/`)](#42-academics-virtual-classrooms--real-time-webrtc-academics-meetings-course_materials)
    - 4.3 [AI Facial Biometric Attendance & Anti-Spoofing (`attendance/`)](#43-ai-facial-biometric-attendance--anti-spoofing-attendance)
    - 4.4 [Smart Classroom & Studio Cameras (`cameras/`, `streaming_service/`)](#44-smart-classroom--studio-cameras-cameras-streaming_service)
    - 4.5 [In-Browser Non-Destructive Video Editing Studio (`video_editing/`)](#45-in-browser-non-destructive-video-editing-studio-video_editing)
    - 4.6 [Video Lecture Library & Progressive Streaming (`videos/`)](#46-video-lecture-library--progressive-streaming-videos)
    - 4.7 [Academic LMS, Timed Quizzes & Anti-Cheating Surveillance (`assignments/`)](#47-academic-lms-timed-quizzes--anti-cheating-surveillance-assignments)
-   - 4.8 [AI Knowledge Base & RAG Workspace (`rag_workspace/`)](#48-ai-knowledge-base--rag-workspace-rag_workspace)
+   - 4.8 [AI Knowledge Base & Hybrid RAG Assistant (`rag_assistant/`)](#48-ai-knowledge-base--hybrid-rag-assistant-rag_assistant)
    - 4.9 [Compression Engine & Multimedia Research (`common/`)](#49-compression-engine--multimedia-research-common)
-   - 4.10 [Core Infrastructure, Routing & Middleware (`school_project/`)](#410-core-infrastructure-routing--middleware-school_project)
+   - 4.10 [Core Infrastructure, Routing, Middleware & Monitoring (`edumi_core/`, `monitoring/`)](#410-core-infrastructure-routing-middleware--monitoring-edumi_core-monitoring)
 5. [Key Mathematical Principles & Engineering Innovations](#5-key-mathematical-principles--engineering-innovations)
    - 5.1 [Dynamic GOP Chunked Transcoder (3-Phase Zero-Freeze Transcoding)](#51-dynamic-gop-chunked-transcoder-3-phase-zero-freeze-transcoding)
    - 5.2 [SFace 128-D Cosine Metric Space vs. Euclidean Hypersphere](#52-sface-128-d-cosine-metric-space-vs-euclidean-hypersphere)
@@ -73,11 +73,11 @@ flowchart TD
     
     subgraph Core_Application_Layer ["Core Application Layer"]
         Nginx -->|"HTTP & WSS Requests"| Daphne["Daphne ASGI Server (Port 8002)"]
-        Daphne --> Django["Django 4.2 LTS Application Core"]
+        Daphne --> Django["Django 4.2.9 LTS Application Core"]
         Django --> Channels["Django Channels (WebSockets)"]
         
         Nginx -->|"WebRTC Video/Audio SFU"| LiveKit["LiveKit SFU Server (Port 7880 / 7881 / 7882)"]
-        Nginx -->|"Camera MJPEG / HLS Streams"| CameraSvc["Waitress Camera Microservice (Port 8001)"]
+        Nginx -->|"Camera MJPEG / HLS Streams"| CameraSvc["Daphne Camera Microservice (Port 8008)"]
     end
     
     subgraph Data_And_Persistence ["Persistence & Message Broker Layer"]
@@ -87,22 +87,22 @@ flowchart TD
     end
     
     subgraph Asynchronous_Worker_Layer ["Asynchronous Multimedia Worker Layer"]
-        Redis -->|"Celery Task Queue"| Celery["Celery 5.3 Distributed Workers"]
+        Redis -->|"Celery Task Queue"| Celery["Celery 5.3 Distributed Workers + Health Beat"]
         Celery --> FFmpeg["FFmpeg 6.0+ Hardware Accelerated Pipeline"]
         FFmpeg --> Storage[("Local Lecture Media Storage")]
     end
     
     subgraph AI_Inference_Engines ["AI & Computer Vision Engines"]
-        Django --> CV["OpenCV DNN (YuNet + SFace + MiniFASNetV2)"]
-        Django --> RAG["Local Ollama / nomic-embed-text RAG Engine"]
+        Django --> CV["OpenCV DNN (YuNet + SFace + HOG/Haar Fusion)"]
+        Django --> RAG["Hybrid RAG Engine (Google Gemini / Ollama nomic-embed-text)"]
     end
 ```
 
 ### 2.1 The Multi-Tier Topology
-1. **Edge Reverse Proxy (Nginx):** Handles TLS termination, static asset gzip/brotli caching, WebSocket upgrades (`Upgrade: websocket`), and rate-limited reverse proxying.
-2. **ASGI Application Server (Daphne):** Executes Django 4.2 in asynchronous mode, multiplexing standard HTTP REST endpoints alongside persistent WebSocket connections for real-time in-class interactions, attendance monitoring, and live chat.
+1. **Edge Reverse Proxy (Nginx):** Handles TLS termination, static asset gzip/brotli caching, `X-Accel-Redirect` internal media serving, WebSocket upgrades (`Upgrade: websocket`), and rate-limited reverse proxying.
+2. **ASGI Application Server (Daphne):** Executes Django 4.2.9 in asynchronous mode, multiplexing standard HTTP REST endpoints alongside persistent WebSocket connections for real-time in-class interactions, attendance monitoring, and live chat.
 3. **WebRTC Selective Forwarding Unit (LiveKit SFU):** High-throughput Golang SFU distributing audio/video streams with 3-layer Scalable Video Coding (SVC) simulcast, avoiding high client upload load.
-4. **Camera Microservice (Waitress + OpenCV):** Dedicated background service ingesting classroom RTSP camera feeds, extracting MJPEG preview streams, running head-counting occupancy models, and saving H.265 recordings.
+4. **Camera Microservice (`streaming_service/`, Daphne ASGI on Port 8008):** Dedicated background ASGI service ingesting classroom RTSP & mobile camera feeds, providing async MJPEG preview streams, running HOG/Haar head-counting occupancy models, and saving H.265 recordings.
 5. **Distributed Task Queue (Celery + Redis):** Offloads non-linear video editing compilation, 3-phase dynamic chunked transcoding, email OTP dispatching, and asynchronous thumbnail generation away from the web request-response cycle.
 6. **Dual Database Self-Healing Resilience:** Production runs on PostgreSQL 15+; if database connection breaks or during local offline testing, an automated fallback layer routes to SQLite without dropping server processes.
 
@@ -113,39 +113,39 @@ flowchart TD
 | Technology | Version / Specification | Architectural Responsibility & Justification |
 |---|---|---|
 | **Python** | `3.11+` | Core backend programming language; superior async I/O performance and modern typing. |
-| **Django** | `4.2 LTS` | Enterprise MVC web framework providing ORM, CSRF security, authentication, and template engine. |
+| **Django** | `4.2.9 LTS` | Enterprise MVC web framework providing ORM, CSRF security, authentication, and template engine. |
 | **Django Channels** | `4.0+` | ASGI abstraction enabling asynchronous WebSocket duplex connections. |
-| **Daphne** | `4.1+` | Production ASGI web server terminating HTTP/1.1, HTTP/2, and WebSockets. |
+| **Daphne** | `4.0+` | Production ASGI web server terminating HTTP/HTTPS and WebSockets for both web portal (`:8002`) and Camera Gateway (`:8008`). |
 | **LiveKit SFU** | `1.5+` | WebRTC Selective Forwarding Unit providing sub-second virtual classroom conferencing. |
 | **PostgreSQL** | `15+` | Primary relational database; handles concurrent ACID transactions and relational integrity. |
 | **Redis** | `7.0+` | In-memory key-value cache, WebSocket Channel layer backend, and Celery broker. |
-| **Celery** | `5.3+` | Distributed task worker orchestrating long-running multimedia encoding jobs. |
+| **Celery** | `5.3+` | Distributed task worker orchestrating long-running multimedia encoding jobs and Beat health monitoring. |
 | **FFmpeg & FFprobe** | `6.0+ / 7.0+` | Low-level C multimedia library executing filtergraph synthesis, H.264/H.265 transcoding, and HLS slicing. |
-| **OpenCV Model Zoo** | `YuNet` (ONNX) | Fast, Apache 2.0 face detector operating in `O(1)` feature map time across diverse lighting. |
-| **OpenCV Model Zoo** | `SFace` (ONNX) | 128-dimensional deep metric embedding extractor for facial recognition. |
-| **Anti-Spoofing** | `MiniFASNetV2` (ONNX) | Real-time liveness verification filtering out printed photos, tablets, and screen replay attacks. |
-| **Cryptography** | Fernet `AES-128-CBC` + `HMAC-SHA256` | Symmetric authenticated encryption securing biometric vector arrays at rest. |
-| **Vector Embeddings** | `nomic-embed-text` | 768-dimensional dense vector embedding model for academic document chunk indexing in RAG. |
-| **Local LLM Engine** | `Ollama` (`phi:latest` / Cloudflare AI / OpenAI) | Conversational AI tutor providing contextual answers from indexed course materials. |
-| **Frontend Foundation** | HTML5, Modern CSS, Hotwire Turbo | Zero-build fast server-rendered architecture with CapCut/Canva-inspired SPA timeline interactions. |
+| **OpenCV Model Zoo** | `YuNet` (ONNX) | Fast, Apache 2.0 face detector operating across diverse lighting (`face_detection_yunet_2023mar.onnx`). |
+| **OpenCV Model Zoo** | `SFace` (ONNX) | 128-dimensional deep metric embedding extractor for facial recognition (`face_recognition_sface_2021dec.onnx`). |
+| **Liveness & Headcount** | `ROI Variance + HOG/Haar` | ROI grayscale variance & multi-frame motion differential liveness (`MiniFASNetV2.onnx` staged in `models/`) + HOG/Haar headcount fusion. |
+| **Cryptography** | Fernet `AES-128-CBC` + `HMAC-SHA256` | Symmetric authenticated encryption securing biometric vector arrays and meeting chats at rest. |
+| **Vector Embeddings** | `gemini-embedding-001` / `nomic-embed-text` | Dense vector embeddings for academic document chunk indexing in RAG. |
+| **Hybrid LLM Engine** | `Google Gemini` / `Ollama` (`phi:latest`) | Conversational AI tutor providing grounded answers from indexed course materials. |
+| **Frontend Foundation** | HTML5, Role-Isolated Bundles, Django Compressor, Hotwired Turbo 8 | Role-isolated CSS/JS bundles (`admin`/`teacher`/`student`) with modular video editor SPA interactions. |
 
 ---
 
-## 4. Deep-Dive Subsystem Audit (All 10 Core Modules)
+## 4. Deep-Dive Subsystem Audit (All Core Modules)
 
 ```mermaid
 graph LR
     subgraph Subsystems ["EduMi Integrated Modules"]
-        M1["1. accounts<br/>(Auth & RBAC)"]
-        M2["2. meetings<br/>(WebRTC SFU)"]
+        M1["1. accounts & common<br/>(Auth, 7-Flag RBAC, Compression)"]
+        M2["2. academics, meetings & library<br/>(Courses, WebRTC SFU, Materials)"]
         M3["3. attendance<br/>(YuNet + SFace)"]
-        M4["4. cameras<br/>(RTSP & Occupancy)"]
-        M5["5. video_editing<br/>(NLE Studio)"]
-        M6["6. videos<br/>(Lecture Library)"]
+        M4["4. cameras & streaming_service<br/>(RTSP/Mobile & Occupancy)"]
+        M5["5. video_editing<br/>(Modular NLE Studio)"]
+        M6["6. videos<br/>(Lecture Library & HLS)"]
         M7["7. assignments<br/>(LMS & Quizzes)"]
-        M8["8. rag_workspace<br/>(AI Assistant)"]
-        M9["9. common<br/>(Compression Core)"]
-        M10["10. school_project<br/>(Core & Daphne)"]
+        M8["8. rag_assistant<br/>(Hybrid RAG AI)"]
+        M9["9. monitoring<br/>(Celery Health Beat)"]
+        M10["10. edumi_core<br/>(Core ASGI & Daphne)"]
     end
 ```
 
@@ -154,18 +154,17 @@ graph LR
 ### 4.1 Accounts & Identity Access Management (`accounts/`)
 
 #### Responsibilities & Features
-- **Custom User Model (`User`):** Extends `AbstractUser` with verified email handling, identity status flags, and custom role hierarchy.
-- **Three-Tier Role-Based Access Control (RBAC):**
-  - **Admin:** Complete system governance, camera hardware configuration, teacher assignments, audit logs.
-  - **Teacher:** Virtual classroom hosting, attendance monitoring, lecture recording, video studio editing, assignment evaluation.
-  - **Student:** Classroom participation, biometric verification, assignment submission, interactive quizzes, RAG study queries.
-- **Email Verification & OTP Engine:** 6-digit cryptographic time-sensitive OTP with HMAC-signed fallback tokens.
-- **Sliding-Window Rate Limiter (`ratelimit.py`):** Protects login, registration, and OTP endpoints against credential stuffing and brute-force attacks via Redis sliding-window counters.
-- **In-Memory WebP Avatar Compression:** Upon avatar upload, `Pillow` intercepts the image stream in RAM, scales it to 256x256, converts to WebP (quality 80), reducing profile picture storage by 75–80% without saving intermediate uncompressed files.
+- **User & Extended Profile (`auth.User` + `UserProfile`):** Extends Django's `User` via a `OneToOneField` `UserProfile` supporting `student`, `teacher`, and `admin` roles, plus `common.AdminRole` 7-flag granular capabilities (`manage_users`, `manage_courses`, `manage_sessions`, `view_audit`, `manage_settings`, `manage_cameras`, `export_data`).
+- **Role-Isolated Frontend Bundles:** `templates/layouts/sidebar_base.html` and `base.html` serve `common.bundle.css/.js` universally while strictly isolating `admin.bundle`, `teacher.bundle`, and `student.bundle` to matching authenticated roles.
+- **Email Verification & OTP Engine:** 6-digit cryptographic time-sensitive OTP (`EMAIL_OTP_LIFETIME = 300s`) with cryptographic fallback tokens.
+- **Cache-Backed Rate Limiter (`ratelimit.py`):** Protects registration (`10/hr`), password reset (`10/15m`), and verification resend (`5/15m`) endpoints against automated attacks via HTTP 429 responses.
+- **In-Memory WebP Avatar Compression:** Upon avatar upload, `UserProfile.save()` intercepts the image stream in RAM, scales it to a $500 \times 500$ bounding box via Lanczos resampling, and converts to WebP (`quality=80`), reducing profile picture storage without saving intermediate uncompressed files.
 
 ---
 
-### 4.2 Virtual Classrooms & Real-Time WebRTC (`meetings/`)
+### 4.2 Academics, Virtual Classrooms & Real-Time WebRTC (`academics/`, `meetings/`, `course_materials/`)
+
+Course management (`academics.Classroom`, `academics.ClassroomMembership`) and digital libraries (`course_materials` under `app_label='library'`) were domain-extracted from `meetings/` while preserving `meetings_*` physical DB tables.
 
 #### Responsibilities & Features
 - **LiveKit WebRTC SFU Integration:** Replaces peer-to-peer mesh topology with an on-premise Selective Forwarding Unit. In a mesh network with $N$ participants, each client must transmit $N-1$ streams (resulting in an $O(N^2)$ network burden). LiveKit SFU reduces client upload complexity to $O(1)$.
@@ -194,54 +193,41 @@ graph LR
     $$d(\vec{u}, \vec{v}) = \sqrt{\sum_{i=1}^{128} (u_i - v_i)^2}$$
     Matches if $d(\vec{u}, \vec{v}) \le 0.55$.
 - **Liveness & Anti-Spoofing Pipeline:**
-  - `MiniFASNetV2.onnx` neural network analyzes texture depth and specular reflection to differentiate authentic human skin from printouts and digital screens.
-  - Client-side positioning and motion variance checks via `face-api.js` in the browser guide the user to center their face.
+  - Enforces face ROI grayscale variance checks (`MIN_LIVENESS_VARIANCE = 4.0`) and multi-frame motion differential checks (`MIN_MOTION_DIFF = 1.0`), with `2.7_80x80_MiniFASNetV2.onnx` staged in `models/`, differentiating live human faces from printed photos and digital screen replays.
+  - Client-side positioning and landmark checks via `face-api.js` in the browser guide the user to center their face.
+  - Landmark-based engagement estimation (`estimate_emotion_from_landmarks()`) and optional Redis-stream async face processing (`AsyncFaceWorker` in `face_worker.py`).
 - **Privacy-by-Design Biometric Security:**
   - Raw facial photos are **permanently deleted from RAM and disk** immediately after 128D extraction.
-  - The 128D vector is serialized to binary float bytes and encrypted with **Fernet (AES-128-CBC with HMAC-SHA256 signature)** before being saved to the database. Even a compromised database dump yields zero recognizable face images.
+  - The 128D vector is serialized and encrypted with **Fernet (AES-128-CBC with HMAC-SHA256 signature)** before being saved to `StudentFaceProfile`. Even a compromised database dump yields zero recognizable face images.
 
 ---
 
 ### 4.4 Smart Classroom & Studio Cameras (`cameras/`, `streaming_service/`)
 
 #### Responsibilities & Features
-- **Hardware RTSP Stream Ingestion:** Connects directly to smart classroom IP cameras, electronic podium lenses, and science lab microscopes over RTSP (`rtsp://user:pass@ip:554/h264`).
-- **Mobile Camera Studio:** Converts standard Android and iOS smartphones into wireless HD classroom studio cameras via HTTP/RTSP video feed ingestion.
-- **AI Classroom Headcount & Occupancy Analytics:** A background thread periodically decodes camera keyframes through an OpenCV object/face detection model, calculating classroom headcounts and seat occupancy percentages without manual roll-calls.
-- **H.265 Continuous Archival Compression:** Continuous lecture recording streams are compressed using libx265 at CRF 28/32, cutting daily raw RTSP archive disk footprint by 45–52%.
+- **Dedicated Daphne ASGI Camera Gateway (`streaming_service/serve.py`):** Runs independently on port `8008` (migrated from legacy Waitress WSGI) with async MJPEG streaming, optional SSL/TLS, and HMAC authentication (`CAMERA_SERVICE_SECRET`).
+- **Hardware RTSP & Unified Mobile Studio Ingestion:** Connects directly to smart classroom IP cameras over RTSP and smartphone cameras (`ip_webcam`, `droidcam`, `other`) unified inside `cameras.models.Camera` (`/mobile-cameras/` redirects to `/cameras/`).
+- **AI Classroom Headcount & Occupancy Analytics (`head_count_service.py`):** Periodically runs OpenCV multi-model fusion detection (HOG person detector + frontal/profile face and upper-body Haar cascades with 20-frame median stabilization) at `HEAD_COUNT_INTERVAL = 30s` to log `HeadCountLog` occupancy metrics.
+- **H.265 Continuous Archival Compression:** Continuous lecture recording streams are compressed using `libx265` at CRF 28/32, cutting daily raw RTSP archive disk footprint by 45–52%.
 
 ---
 
 ### 4.5 In-Browser Non-Destructive Video Editing Studio (`video_editing/`)
 
 #### Responsibilities & Features
-- **Canva/CapCut-Style Multi-Track Timeline:** Provides an interactive timeline with visual tracks for:
-  - **Video Track:** Video clip blocks with filmstrip thumbnails, trim handles, and speed badges.
-  - **Audio Track:** Linked audio or independent separated audio with real-time SVG waveforms.
-  - **Text Overlay Track:** Custom captions with drag-and-drop repositioning, font styling, and timestamps.
-- **Sub-10s 360p Ultrafast Proxy Pipeline:**
-  - Editing multi-gigabyte 1080p/4K master files directly in browser causes tab crashes and 1–3 second scrubbing latency.
-  - EduMi generates a lightweight 360p proxy video (`proxy.mp4`) via FFmpeg `ultrafast` preset in <10 seconds.
-  - Browser timeline scrubbing latency drops to **95ms**, providing instantaneous playhead feedback.
-- **`UnifiedMediaUploader` Architecture:**
-  - A single modular JavaScript uploader class handling all media types (video, audio, images).
-  - Pre-validates magic bytes, file extensions, and file sizes.
-  - Files $\le 10\text{ MB}$ upload via asynchronous multipart `POST` with zero page reloads.
-  - Files $> 10\text{ MB}$ automatically split into sequential 5MB chunks uploaded in parallel to `/video-editing/chunked-upload/` and reassembled atomically on the server.
-- **Non-Destructive JSON Timeline State:** Trimming, splitting, volume balancing, grayscale, and text additions do not modify the original video file. All edits are stored in a JSON schema (`timelineState`).
-- **Timeline Compiler (`timeline_compiler.py`):**
-  - Synthesizes the JSON timeline state into a unified, single-pass complex FFmpeg filtergraph.
-  - Synchronizes multiple audio inputs via `adelay` and mixes them with `amix`.
-  - Overlays dynamic text captions via `drawtext`.
-  - Renders master output with `-movflags +faststart` to ensure instant web playback start.
+- **Modular Backend & Frontend Architecture:** Refactored from monolithic files into `video_editing/views/` (`asset_views.py`, `export_views.py`, `project_views.py`, `timeline_views.py`, `utils.py`) and `static/js/video_editing/modules/` (`audio_engine.js`, `clips_manager.js`, `editor_state.js`, `media_uploader.js`, `player_controller.js`, `text_overlay.js`, `timeline_engine.js`) plus `static/css/video_editing/modules/`.
+- **Canva/CapCut-Style Multi-Track Timeline:** Provides an interactive timeline with visual tracks for Video (filmstrip thumbnails, trim handles, speed badges), Audio (linked or separated audio with waveforms), and Text Overlays.
+- **Sub-10s 360p Ultrafast Proxy Pipeline:** Generates a lightweight 360p proxy video (`proxy.mp4`) via FFmpeg `ultrafast` preset (`crf=30`, `-g 15`) in <10 seconds, dropping browser timeline scrubbing latency to **95ms**.
+- **Modular Media Uploader (`media_uploader.js`):** Handles all media types (video, audio, images) with zero page reloads, routing files $\le 10\text{ MB}$ to direct upload and files $> 10\text{ MB}$ to parallel chunked upload (`/video-editing/chunked-upload/`).
+- **Non-Destructive JSON Timeline State & Compiler (`timeline_compiler.py`):** Stores edits in `VideoProject.timeline_state` and synthesizes a unified complex FFmpeg filtergraph (`trim`, `setpts`, `anullsrc`, `amix`, `drawtext`) rendered with `-movflags +faststart`.
 
 ---
 
 ### 4.6 Video Lecture Library & Progressive Streaming (`videos/`)
 
 #### Responsibilities & Features
-- **Centralized Lecture Catalog:** Repository for finalized class recordings, categorized by classroom, subject, teacher, and upload date.
-- **HTTP Live Streaming (HLS) Muxing:** Converts master MP4 recordings into HLS format (`.m3u8` master playlist + 6-second `.ts` transport stream segments) for progressive adaptive playback.
+- **Centralized Lecture Catalog (`videos/views/`):** Repository for finalized class recordings, categorized by classroom, subject, teacher, and upload date.
+- **Access-Hardened HLS & 1 MB Bounded Streaming:** Converts master MP4 recordings into HLS format (`.m3u8` master/variant playlists + `.ts`/`.m4s` segments) and serves HTTP 206 partial-range requests bounded to `MAX_SERVE_CHUNK = 1048576` (1 MB) in `common/media_views.py`. Every HLS playlist, segment, and `VideoChunk` route enforces `@login_required`, `_can_access_video()`, `ALLOWED_QUALITIES` validation, and `safe_join` traversal guards.
 - **View Analytics & Playback Resume:** Tracks student playback progress, total watch duration, and completion rates.
 
 ---
@@ -249,28 +235,20 @@ graph LR
 ### 4.7 Academic LMS, Timed Quizzes & Anti-Cheating Surveillance (`assignments/`)
 
 #### Responsibilities & Features
-- **Coursework Management:** Assignment creation with deadline schedules, maximum marks, grading criteria, and PDF study attachments.
-- **Magic-Byte File Validation:** Rejects disguised malware by inspecting file binary headers (`%PDF-`, `\xFF\xD8\xFF`, etc.) rather than trusting user-supplied file extensions.
+- **Coursework Management:** Assignment creation with deadline schedules, maximum marks, grading criteria, and PDF/document attachments.
+- **Magic-Byte File Validation (`common/validators.py`):** Rejects disguised malware by inspecting raw binary header bytes (`MZ`, `\x7fELF`, Mach-O signatures) and dangerous extensions rather than trusting user-supplied extensions.
 - **Timed Multiple-Choice Quizzes:** Shuffled questions, randomized option order, automated scoring, and detailed performance metrics.
-- **Anti-Cheating Surveillance Engine:**
-  - Tracks browser visibility state (`visibilitychange` API), window blur events, and full-screen exits.
-  - Logs timestamps and suspicious tab-switching behavior directly into the student's exam audit log.
+- **Anti-Cheating Surveillance Engine:** Tracks browser visibility state (`visibilitychange` API), window blur events, and full-screen exits (`QuizSubmission.tab_switch_count`).
 
 ---
 
-### 4.8 AI Knowledge Base & RAG Workspace (`rag_workspace/`)
+### 4.8 AI Knowledge Base & Hybrid RAG Assistant (`rag_assistant/`)
 
 #### Responsibilities & Features
-- **Retrieval-Augmented Generation (RAG):** Empowers students to ask questions about teacher lecture notes, textbooks, and PDF slides with cited answers.
-- **Document Chunking & Vectorization:** Splits uploaded course documents into overlapping 500-token semantic chunks, embedded using `nomic-embed-text` into 768-dimensional dense vector embeddings.
-- **Cosine Semantic Retrieval:** Matches student queries against document chunk embeddings to fetch top-$K$ relevant context passages.
-- **5 Educational Modes:**
-  1. *Ask Mode:* Precise Q&A with direct citations to textbook page numbers.
-  2. *Explain Mode:* Breaks down complex engineering/scientific concepts into simple analogies.
-  3. *Summarize Mode:* Produces bulleted executive summaries of long chapters.
-  4. *Practice/Quiz Mode:* Generates customized practice questions based on uploaded notes.
-  5. *Study/Revision Mode:* Generates flashcards and key formula cheat-sheets.
-- **Circuit Breaker Fault Tolerance:** If local Ollama or remote AI endpoints experience downtime, a 30-second circuit breaker prevents hanging background worker threads.
+- **Hybrid Retrieval-Augmented Generation (`rag_assistant/services.py`, 1,338 lines; `app_label='rag_workspace'`):** Empowers students to ask questions about teacher lecture notes, textbooks, and PDF slides with cited answers via **Google Gemini** (`gemini-embedding-001` / `text-embedding-004` + `GEMINI_MODEL` SSE streaming) and/or **Ollama / Cloudflare** (`nomic-embed-text` + `phi:latest`), with selectable `provider` modes (`auto`, `gemini`, `local`).
+- **Multi-Stage Retrieval & Semantic Caching:** Uses query rewriting, semantic response caching, initial top-20 vector/lexical retrieval (`RAG_TOP_K_INITIAL = 20`), reranking (`RAG_MIN_RERANK_THRESHOLD = 0.12`), and top-4 context chunk packing (`RAG_MAX_FINAL_CHUNKS = 4`).
+- **5 Educational Modes:** Ask, Explain, Summarize, Practice/Quiz, and Study/Revision, governed by per-course `RagInstructorSetting` guardrails.
+- **Circuit Breaker & Grounded Fallback:** A 30-second circuit breaker (`_EMBEDDING_OFFLINE_UNTIL`) prevents hanging threads when embedding endpoints are offline, with deterministic chunk-grounded fallback synthesis (`generate_fallback_ask`).
 
 ---
 
@@ -287,14 +265,16 @@ graph LR
 
 ---
 
-### 4.10 Core Infrastructure, Routing & Middleware (`school_project/`)
+### 4.10 Core Infrastructure, Routing, Middleware & Monitoring (`edumi_core/`, `monitoring/`)
 
 #### Responsibilities & Features
-- **Daphne ASGI Execution:** Native ASGI configuration in `asgi.py` binding HTTP to Django and WebSocket protocols to Channels routing.
-- **Enterprise Middleware Stack:**
-  - Security headers: HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, strict CSP.
-  - Performance telemetry middleware logging slow database queries and high-latency HTTP routes.
-- **Automated Lifecycle & Healthcheck Scripts:** Comprehensive shell and PowerShell scripts (`start_app.bat`, `start_app.ps1`, `healthcheck.sh`) automating dependency checks, Redis verification, SSL certificate validation, and multi-process orchestration.
+- **Daphne ASGI Execution (`edumi_core/asgi.py`):** Native ASGI `ProtocolTypeRouter` binding HTTP to Django and WebSockets to `LiveKitProxyConsumer` (`/livekit-proxy/`) and Channels consumers (`meetings`, `attendance`, `accounts`, `cameras`).
+- **Enterprise Middleware & Resilient Sessions (`edumi_core/middleware.py`, `common/sessions.py`):**
+  - `DatabaseErrorMiddleware`: Catches SQLite lock errors (HTTP 503) and `SessionInterrupted` cookie mismatches.
+  - `common.sessions.SessionStore`: Extends `cached_db` to auto-recover from `UpdateError`/`CreateError`.
+  - `SystemPerformanceLoggingMiddleware`: Attack detection, `X-Request-ID` tracing, performance telemetry, JSONL audit logs, and crash forensics in `logs/<YYYY-MM-DD>/`.
+- **Celery Worker Health Monitoring (`monitoring/celery_health.py`):** Celery Beat periodic task (`check_worker_health` every 5 minutes) inspecting active workers and alerting via admin email or Slack webhook.
+- **Automated Lifecycle & Deployment Scripts:** Comprehensive scripts (`start_app.ps1`, `start_app.bat`, `deploy.sh`, `docker-compose.yml`) automating migrations, `collectstatic`, `compress --force`, LiveKit LAN/STUN setup, SSL certificates, and multi-service orchestration.
 
 ---
 
@@ -365,10 +345,15 @@ $$\text{Bitrate}_{\text{total}} = \sum_{l \in \{\text{Low, Med, High}\}} R_l \cd
 
 ---
 
-## 6. Database Schema & Entity-Relationship Model
+## 6. Database Schema & Entity-Relationship Model (63 ORM Models)
+
+The relational schema spans **57 custom models** across 11 Django apps (`common`, `accounts`, `academics`, `course_materials` [`library`], `meetings`, `attendance`, `cameras`, `videos`, `video_editing`, `assignments`, `rag_assistant` [`rag_workspace`]) plus 6 Django built-in models (**63 total ORM models**):
 
 ```mermaid
 erDiagram
+    USER ||--o| USER_PROFILE : has
+    USER_PROFILE }o--o| ADMIN_ROLE : "assigned role"
+    USER ||--o{ ADMIN_AUDIT_TRAIL : "audited by"
     USER ||--o{ CLASSROOM_MEMBERSHIP : participates
     USER ||--o{ VIDEO_PROJECT : owns
     USER ||--o{ ASSIGNMENT_SUBMISSION : submits
@@ -393,8 +378,8 @@ erDiagram
     
     FACE_BIOMETRIC {
         int id PK
-        int user_id FK
-        text encrypted_embedding "Fernet AES-128"
+        int student_id FK
+        binary face_embedding_encrypted "Fernet AES-128"
         datetime updated_at
     }
     
@@ -404,7 +389,7 @@ erDiagram
         json timeline_state
         string status "ready/processing"
         string proxy_url
-        float duration
+        float duration_seconds
     }
 ```
 
@@ -414,12 +399,12 @@ erDiagram
 
 | Service | Port | Protocol | Binding | Function & Description |
 |---|---|---|---|---|
-| **Nginx Reverse Proxy** | `443` / `8002` | HTTPS / WSS | `0.0.0.0` | Primary client gateway and SSL termination point. |
-| **Daphne ASGI Server** | `8002` (internal) | HTTP / ASGI | `127.0.0.1` | Core Django business logic, REST APIs, and Channels WebSockets. |
-| **LiveKit SFU (HTTP API)** | `7880` | HTTP / REST | `0.0.0.0` | LiveKit room management and token validation API. |
+| **Nginx Reverse Proxy** | `80` / `443` | HTTP -> HTTPS / WSS | `0.0.0.0` | Primary client gateway, Gzip/Brotli compression, X-Accel-Redirect, and SSL termination. |
+| **Daphne ASGI Server** | `8002` | HTTP / HTTPS / WSS | `0.0.0.0` | Core Django business logic, REST APIs, and Channels WebSockets. |
+| **LiveKit SFU (HTTP API)** | `7880` | HTTP / WebSocket | `0.0.0.0` | LiveKit room management and token validation API. |
 | **LiveKit SFU (RTC TCP)** | `7881` | TCP / WebRTC | `0.0.0.0` | WebRTC ICE/TCP fallback transport for restrictive firewalls. |
-| **LiveKit SFU (RTC UDP)** | `7882` | UDP / WebRTC | `0.0.0.0` | Ultra-low latency WebRTC media transport. |
-| **Camera Microservice** | `8001` | HTTP / MJPEG | `127.0.0.1` | Waitress microservice proxying RTSP streams and running occupancy models. |
+| **LiveKit SFU (RTC UDP)** | `7882` / `50000–50200` | UDP / WebRTC | `0.0.0.0` | Ultra-low latency WebRTC media transport. |
+| **Camera Microservice** | `8008` | HTTP / HTTPS (Daphne ASGI) | `0.0.0.0` | Dedicated Daphne ASGI microservice (`streaming_service/serve.py`) proxying RTSP/mobile streams and headcount. |
 | **PostgreSQL Database** | `5432` | TCP / SQL | `127.0.0.1` | Relational data persistence and encrypted biometric storage. |
 | **Redis In-Memory Broker**| `6379` | TCP / Redis | `127.0.0.1` | Channel layer message broker, Celery task queue, and rate limiting cache. |
 
@@ -445,18 +430,19 @@ Data sovereignty means all institutional data—including facial biometric embed
 
 #### Q4: Explain the Dual Database Fallback architecture. How does it work?
 **Model Answer:**  
-In production, EduMi connects to PostgreSQL 15+ for high-concurrency ACID transactions. However, to ensure zero-downtime developer onboarding and resilience against temporary PostgreSQL container outages, the database router intercepts operational connection errors. If PostgreSQL is unreachable during local initialization or testing, the system automatically falls back to an encrypted SQLite engine, allowing local classroom operations and tests to proceed without crashing the application.
+In production, EduMi connects to PostgreSQL 15+ for high-concurrency ACID transactions. However, to ensure zero-downtime developer onboarding and resilience against temporary PostgreSQL container outages, `edumi_core/settings.py` runs `_is_tcp_reachable(DATABASE_URL, 5432)` (1s TCP check) plus a 2s `psycopg2.connect` verification. If PostgreSQL is unreachable during local initialization or testing, the system automatically falls back to a resilient SQLite3 engine (`database/db.sqlite3`), guarded by `DatabaseErrorMiddleware` against concurrency lockouts.
 
 #### Q5: What is the role of Redis in the EduMi architecture?
 **Model Answer:**  
-Redis serves three architectural roles:
+Redis serves four architectural roles:
 1. **WebSocket Channel Layer:** Backs `channels_redis`, routing WebSocket messages across distributed Daphne processes.
-2. **Celery Task Broker:** Acts as the message queue coordinating background video encoding and thumbnail jobs.
-3. **High-Speed Cache & Sliding-Window Rate Limiter:** Stores active session tokens and sliding-window request timestamps to enforce rate limits on login and OTP endpoints.
+2. **Celery Task Broker:** Acts as the message queue coordinating background video encoding, bulk CSV imports, and worker health jobs.
+3. **Cache & Rate Limiter:** Backs `django_redis`, storing active rate-limit counters (`accounts/ratelimit.py`) and dashboard/health caches (`LocMemCache` fallback in local dev).
+4. **Resilient Session Tier:** Powers `common.sessions.SessionStore` (`cached_db`) to recover gracefully from `UpdateError`/`SessionInterrupted` race conditions.
 
 #### Q6: Why did you separate the Camera Microservice from the Django Monolith?
 **Model Answer:**  
-Classroom IP cameras stream continuous RTSP feeds that require persistent socket connections and computationally heavy OpenCV image decoding for head-counting analytics. Running continuous RTSP decoding directly inside Django web worker processes would saturate ASGI event loops and block user HTTP web traffic. Isolating camera ingestion in a dedicated Waitress/OpenCV microservice (`streaming_service/`) ensures camera failures or spikes in video processing do not affect student web portal responsiveness.
+Classroom IP cameras stream continuous RTSP feeds that require persistent socket connections and computationally heavy OpenCV image decoding for head-counting analytics. Running continuous RTSP decoding directly inside the main Django web process would saturate ASGI event loops and block user HTTP web traffic. Isolating camera ingestion in a dedicated Daphne ASGI microservice (`streaming_service/serve.py` on port `8008`) ensures camera failures or spikes in video processing do not affect student web portal responsiveness.
 
 #### Q7: What are the user roles in EduMi, and how is granular authorization enforced?
 **Model Answer:**  
@@ -562,9 +548,9 @@ The official OpenCV Model Zoo benchmark threshold for SFace cosine similarity is
 #### Q25: How does the system prevent photo and screen replay attacks (Anti-Spoofing)?
 **Model Answer:**  
 EduMi deploys a multi-stage liveness defense:
-1. **Neural Liveness (`MiniFASNetV2.onnx`):** Analyzes high-frequency Fourier texture patterns and light absorption differences between live 3D facial skin and 2D printed paper or digital tablet screens.
-2. **Motion Differential & Variance Check:** Requires minor natural facial movement over multiple video frames, rejecting static photo feeds.
-3. **Client-Side Eye-Blink & Face Positioning Guidance:** Guides the student to align their face within an elliptical target in the browser via `face-api.js` before capturing verification frames.
+1. **ROI Grayscale Variance Check:** `attendance/face_service.py` enforces `MIN_LIVENESS_VARIANCE = 4.0` on the detected face ROI during live verification frames, rejecting flat/uniform captures (`2.7_80x80_MiniFASNetV2.onnx` is also staged in `models/`).
+2. **Motion Differential Check:** `_check_motion_liveness()` verifies frame-to-frame facial movement (`MIN_MOTION_DIFF = 1.0`), rejecting static photo feeds.
+3. **Client-Side Face Positioning Guidance:** Guides the student to align their face within an elliptical target in the browser via `face-api.js` before capturing verification frames.
 
 #### Q26: Explain the "Privacy-by-Design" architecture for student biometric data.
 **Model Answer:**  
@@ -574,7 +560,7 @@ EduMi deploys a multi-stage liveness defense:
 
 #### Q27: How does classroom camera head-counting work?
 **Model Answer:**  
-The smart classroom microservice connects to the classroom RTSP stream, captures frames at 15-second intervals, and runs them through an optimized OpenCV YuNet/MobileNet detector. It counts detected human head bounding boxes and compares the count to classroom seat capacity to compute instantaneous occupancy percentages.
+The smart classroom service (`cameras/head_count_service.py`) connects to the classroom RTSP or mobile stream, captures frames at configurable intervals (`HEAD_COUNT_INTERVAL = 30s`), and runs a Multi-Model Fusion Detector combining OpenCV's HOG people detector with frontal face, profile face, and upper-body Haar cascades. It applies 20-frame median stabilization (`deque(maxlen=20)`) to eliminate count flickering and logs `HeadCountLog` occupancy records.
 
 #### Q28: How does EduMi handle students wearing eyeglasses or medical face masks?
 **Model Answer:**  
@@ -600,12 +586,12 @@ A Non-Linear Editor allows video, audio, and text assets to be placed, trimmed, 
 **Model Answer:**  
 High-resolution 1080p and 4K video files have large bitrates and long GOP intervals; decoding them directly in the browser canvas introduces 1–3 second scrubbing lag and risks browser tab crashes. EduMi generates a lightweight 360p proxy video with no audio (`-an`) using the FFmpeg `ultrafast` preset in <10 seconds. Timeline scrubbing seek latency drops to **95ms**, providing instant playhead feedback for precise trimming and editing.
 
-#### Q33: Explain the `UnifiedMediaUploader` architecture. Why is it an industry-grade design?
+#### Q33: Explain the modular `media_uploader.js` (`UnifiedMediaUploader`) architecture. Why is it an industry-grade design?
 **Model Answer:**  
-Previously, separate upload scripts existed for audio, video, and image files, resulting in duplicated code and full page reloads. The `UnifiedMediaUploader` is a single, reusable JavaScript class that:
+Previously, separate upload scripts existed for audio, video, and image files, resulting in duplicated code and full page reloads. Now modularized inside `static/js/video_editing/modules/media_uploader.js`, the unified uploader class:
 1. Dynamically detects media categories from MIME types and magic bytes.
 2. Extracts audio/video duration client-side via temporary HTML5 media elements before upload.
-3. Automatically routes files $\le 10\text{ MB}$ to standard asynchronous multipart `POST` and files $> 10\text{ MB}$ to chunked parallel upload with progress tracking.
+3. Automatically routes files $\le 10\text{ MB}$ to standard asynchronous AJAX upload and files $> 10\text{ MB}$ to chunked parallel upload (`/video-editing/chunked-upload/`) with progress tracking.
 4. Updates the DOM asynchronously with zero page reloads, preserving timeline state.
 
 #### Q34: How does chunked file uploading work for large lecture videos (>10MB)?
@@ -651,9 +637,9 @@ When the user drags a clip or trim handle, `snapTimeToPoints()` gathers all cand
 **Model Answer:**  
 When combining lecture mic audio, background music, and detached audio tracks, the filtergraph uses FFmpeg's `amix` filter with dropout transitions (`amix=inputs=N:dropout_transition=2:normalize=0`). We apply individual software gain adjustments (`volume=VOLUME_FACTOR`) and soft-limiting to ensure the mixed signal does not exceed 0 dBFS.
 
-#### Q42: Why do we bust browser static script cache with `?v=3.1`?
+#### Q42: How does EduMi bust browser static script and stylesheet caches on updates?
 **Model Answer:**  
-Modern browsers aggressively cache static `.js` files. When mission-critical updates are deployed to `app.js` and `project_detail.js`, returning users could execute stale cached JavaScript against an updated DOM, triggering runtime crashes. Appending version query parameters (`?v=3.1`) forces browsers to fetch and execute the newest script bundle immediately.
+Modern browsers aggressively cache static `.js` and `.css` assets. EduMi isolates frontend assets into role-specific bundles (`common.bundle`, `admin.bundle`, `teacher.bundle`, `student.bundle`), compresses them via **Django Compressor** (`manage.py compress --force`), and appends dynamic version query parameters (`?v={{ timestamp }}`) from `accounts.context_processors.timestamp` so returning users fetch updated bundles immediately.
 
 ---
 
@@ -727,32 +713,30 @@ Standard Large Language Models (LLMs) hallucinate answers and possess no knowled
 
 #### Q54: How are teacher lecture notes converted into searchable embeddings?
 **Model Answer:**  
-1. PDF, DOCX, and TXT files uploaded to `StudyMaterial` are extracted and parsed into text.
-2. The text is split into semantic chunks of 500 tokens with a 50-token overlap to maintain cross-boundary context.
-3. Each chunk is passed to `nomic-embed-text` (or OpenAI text-embedding), generating a 768-dimensional dense vector stored in `MaterialChunk`.
+1. PDF, DOCX, slides, and text notes uploaded to `course_materials.StudyMaterial` are extracted and parsed into text.
+2. The text is split into overlapping semantic chunks and stored in `MaterialChunk`.
+3. Each chunk is passed to **Google Gemini** (`gemini-embedding-001` / `text-embedding-004`) or local **Ollama** (`nomic-embed-text`), storing dense float embedding vectors in `MaterialChunk.embedding_vector`.
 
 #### Q55: How does semantic vector search find relevant course content?
 **Model Answer:**  
-When a student submits a question, the query text is transformed into a 768D embedding vector. The system calculates the Cosine Similarity between the query vector and all indexed document chunk vectors for that subject:
-$$\text{Sim}(\vec{q}, \vec{c}_i) = \frac{\vec{q} \cdot \vec{c}_i}{\|\vec{q}\| \|\vec{c}_i\|}$$
-The top-$K$ chunks with highest similarity scores are retrieved as contextual ground truth.
+When a student submits a question, `rewrite_query()` normalizes the prompt and converts it into an embedding vector. `execute_multi_stage_retrieval()` retrieves up to `RAG_TOP_K_INITIAL = 20` candidate chunks using Cosine Similarity (`RAG_MIN_SIMILARITY_THRESHOLD = 0.08`) and lexical fallback, then `rerank_and_deduplicate_chunks()` filters (`RAG_MIN_RERANK_THRESHOLD = 0.12`) and packs the top `RAG_MAX_FINAL_CHUNKS = 4` chunks into the prompt context.
 
-#### Q56: What are the 5 educational modes in the RAG Workspace?
+#### Q56: What are the 5 educational modes in the RAG Assistant?
 **Model Answer:**  
-1. **Ask Mode:** Standard direct answers with cited textbook page references.
-2. **Explain Mode:** Deconstructs difficult equations or concepts into intuitive analogies for beginner students.
+1. **Ask Mode:** Standard direct answers with cited textbook/slide references.
+2. **Explain Mode:** Deconstructs difficult equations or concepts into intuitive analogies (`simple`, `detailed`, or `exam` levels).
 3. **Summarize Mode:** Synthesizes multi-page lecture notes into high-yield study outlines.
 4. **Practice/Quiz Mode:** Formulates test questions based on the retrieved context to test student retention.
 5. **Study/Revision Mode:** Generates condensed flashcards and key formula review sheets.
 
-#### Q57: How does the RAG system handle offline scenarios when local AI servers go down?
+#### Q57: How does the RAG system handle offline scenarios when AI servers go down?
 **Model Answer:**  
-In `rag_workspace/services.py`, an automated **Circuit Breaker** monitors AI endpoint health:
-If an embedding or LLM request times out or returns HTTP 5xx, the circuit breaker opens for 30 seconds (`_EMBEDDING_OFFLINE_UNTIL`), instantly returning a friendly service warning to the student instead of freezing background worker threads and causing HTTP 504 gateway timeouts.
+In `rag_assistant/services.py`, an automated **Circuit Breaker** monitors embedding endpoint health:
+If an embedding request times out or returns HTTP 5xx, the circuit breaker opens for 30 seconds (`_EMBEDDING_OFFLINE_UNTIL`), preventing hanging worker threads, while `generate_fallback_ask()` synthesizes deterministic grounded excerpts directly from retrieved course chunks.
 
-#### Q58: What local LLM models can be plugged into EduMi?
+#### Q58: What LLM models can be plugged into EduMi?
 **Model Answer:**  
-Through its configurable service layer, EduMi connects via HTTP REST to any local **Ollama** instance running models such as `phi:latest`, `llama3:8b`, or `mistral:7b`, as well as Cloudflare Workers AI or OpenAI endpoints (`gpt-4o-mini`).
+Through `get_ai_config()` and `call_llm_stream_with_engine(..., provider='auto'|'gemini'|'local')`, EduMi supports **Google Gemini** (`GEMINI_MODEL` via SSE streaming), **local/remote Ollama** (`/api/generate`, e.g., `phi:latest`), and **Cloudflare / custom LLM endpoints** (`AI_LLM_URL`).
 
 #### Q59: How do you prevent Prompt Injection attacks in the RAG Workspace?
 **Model Answer:**  
@@ -780,11 +764,7 @@ In `accounts/ratelimit.py`, a sliding-window rate limiter tracks client IP addre
 
 #### Q63: What is "Magic Byte" file validation, and why is file extension checking insufficient?
 **Model Answer:**  
-Attackers can rename a malicious executable or PHP shell script to `assignment.pdf` to bypass standard file extension checks. EduMi inspects the file's raw binary header bytes (Magic Bytes) using `python-magic` or direct byte inspection:
-- PDF files must begin with `%PDF-` (`0x25 0x50 0x44 0x46`).
-- JPEG files must begin with `\xFF\xD8\xFF`.
-- PNG files must begin with `\x89PNG\r\n\x1a\n`.
-If the binary magic bytes do not match the declared MIME type, the upload is rejected immediately.
+Attackers can rename a malicious executable or script to `assignment.pdf` to bypass standard file extension checks. In `common/validators.py`, EduMi performs direct binary header inspection (`read_file_header()` / `DANGEROUS_MAGIC_SIGNATURES`) alongside strict `DANGEROUS_EXTENSIONS` and `ALLOWED_ASSIGNMENT_EXTENSIONS` whitelists—blocking Windows PE (`MZ`), Linux ELF (`\x7fELF`), Mach-O binaries, and script payloads regardless of filename extension.
 
 #### Q64: How does EduMi comply with India's Digital Personal Data Protection (DPDP) Act?
 **Model Answer:**  
@@ -826,9 +806,9 @@ During recent video editor stabilization, users reported that the entire timelin
 **Model Answer:**  
 In JavaScript (ES6+), variables declared with `let` and `const` are hoisted to the top of their block scope but remain uninitialized until execution reaches their declaration line. Accessing them prior to that line throws a `ReferenceError: Cannot access 'X' before initialization`. In `app.js`, thumbnail caching keys (`_lastClipRenderKey`) and `selectedOverlayIndex` were declared with `let` hundreds of lines below functions that referenced them. Moving these variable declarations to the top of their enclosing module scope eliminated TDZ runtime exceptions.
 
-#### Q71: How did you debug an IndentationError in `video_editing/views.py`?
+#### Q71: How did you resolve code maintainability and syntax issues in the video editing backend?
 **Model Answer:**  
-During a code refactoring of the asset upload endpoints, an automated replacement tool left a duplicate block of code with mismatched indentation at line 1208. We diagnosed the issue using Python's built-in `py_compile` module (`python -m py_compile video_editing/views.py`), which immediately identified the exact offending line and column. We removed the duplicated lines and verified clean compilation across the entire codebase.
+During earlier refactoring of asset upload endpoints in the legacy `video_editing/views.py`, duplicate blocks caused an `IndentationError` caught immediately by `python -m py_compile`. Subsequently, we modularized `video_editing/views.py` into a clean `video_editing/views/` package (`asset_views.py`, `export_views.py`, `project_views.py`, `timeline_views.py`, `utils.py`) with backward-compatible re-exports in `__init__.py` and mirrored modular JS in `static/js/video_editing/modules/`.
 
 #### Q72: How does Celery prevent race conditions when two teachers export videos simultaneously?
 **Model Answer:**  
@@ -885,10 +865,10 @@ Sub-millisecond tab switching is achieved through a multi-tiered caching archite
 
 #### Q79: How does the real-time System Health telemetry probe backend microservices without locking the event loop?
 **Model Answer:**  
-In `common/system_health.py`, every subsystem check (LiveKit SFU port 7880, Redis latency, Celery worker ping, database query time, and disk storage breakdown) is strictly isolated:
-1. **Socket Timeout Guards:** Every network socket connection (TCP / HTTP REST) has an explicit `timeout=5.0` seconds. If LiveKit or Redis is stalled, the probe times out gracefully without blocking Daphne or the ASGI event loop.
-2. **15-Second Telemetry Caching:** Aggregated diagnostic payloads are cached in Redis/LocMem for 15 seconds. High-frequency dashboard auto-refreshes read directly from cache without generating continuous connection spikes.
-3. **Frontend Polling Isolation:** The browser telemetry client polls via `fetch('/admin/api/system-health/')` with exponential backoff and a 5-second `AbortController` signal to prevent zombie pending requests.
+In `common/system_health.py`, every subsystem check (LiveKit SFU port 7880, Django/Daphne runtime, Redis latency, Celery worker ping, Camera Gateway port 8008, Ollama port 11434, database query time, and disk storage breakdown) is strictly isolated:
+1. **Socket Timeout Guards:** Every network socket connection (TCP / HTTP REST) has explicit timeouts (`<= 5.0` seconds) so stalled services fail gracefully without blocking Daphne.
+2. **15-Second Telemetry Caching:** Aggregated diagnostic payloads are cached (`edumi:system_health:v1`) for 15 seconds, complemented by a 5-minute Celery Beat probe (`monitoring/celery_health.py`) with admin email and Slack alerts.
+3. **Frontend Polling Isolation:** The browser telemetry client polls via `fetch('/admin/api/system-health/')` with timeout/backoff guards to prevent zombie pending requests.
 
 #### Q80: How does EduMi enforce Granular Administrative Access Control (RBAC) and maintain an immutable compliance audit trail?
 **Model Answer:**  

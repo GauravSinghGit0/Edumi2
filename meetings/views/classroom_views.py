@@ -26,8 +26,11 @@ from .meeting_views import generate_meeting_code
 def create_classroom(request):
     """Teacher creates a new classroom."""
     if not hasattr(request.user, 'userprofile') or request.user.userprofile.user_type != 'teacher':
-        messages.error(request, 'Only teachers can create classrooms')
-        return redirect('login')
+        if not (request.user.is_superuser or request.user.is_staff):
+            messages.error(request, 'Only teachers can create classrooms')
+            if hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'student':
+                return redirect('student_dashboard')
+            return redirect('home')
 
     if request.method == 'POST':
         class_code = (request.POST.get('class_code') or '').strip().upper()
@@ -76,7 +79,11 @@ def create_classroom(request):
 def teacher_classrooms(request):
     """Teacher views all their classrooms."""
     if not hasattr(request.user, 'userprofile') or request.user.userprofile.user_type != 'teacher':
-        return redirect('login')
+        if not (request.user.is_superuser or request.user.is_staff):
+            messages.warning(request, "This area is restricted to faculty members.")
+            if hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'student':
+                return redirect('student_classrooms')
+            return redirect('home')
     classrooms = Classroom.objects.filter(teacher=request.user, is_active=True)
     return render(request, 'meetings/classroom/teacher_classrooms.html', {'classrooms': classrooms})
 
@@ -89,6 +96,10 @@ def classroom_detail(request, classroom_id):
     ctx = get_classroom_detail_context(classroom, request.user)
     if ctx is None:
         messages.error(request, 'You do not have access to this classroom')
+        if hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'teacher':
+            return redirect('teacher_classrooms')
+        elif request.user.is_superuser or request.user.is_staff:
+            return redirect('admin_panel')
         return redirect('student_classrooms')
     return render(request, 'meetings/classroom/classroom_detail.html', ctx)
 
@@ -98,7 +109,11 @@ def join_classroom_request(request):
     """Student submits request to join a classroom."""
     if not hasattr(request.user, 'userprofile') or request.user.userprofile.user_type != 'student':
         messages.error(request, 'Only students can join classrooms')
-        return redirect('login')
+        if hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'teacher':
+            return redirect('teacher_classrooms')
+        elif request.user.is_superuser or request.user.is_staff:
+            return redirect('admin_panel')
+        return redirect('home')
 
     if request.method == 'POST':
         class_code = (request.POST.get('class_code') or '').strip().upper()
@@ -193,7 +208,12 @@ def join_classroom_request(request):
 def student_classrooms(request):
     """Student views all their classrooms."""
     if not hasattr(request.user, 'userprofile') or request.user.userprofile.user_type != 'student':
-        return redirect('login')
+        if hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'teacher':
+            return redirect('teacher_classrooms')
+        elif request.user.is_superuser or request.user.is_staff:
+            return redirect('admin_all_classrooms')
+        messages.warning(request, "This area is restricted to students.")
+        return redirect('home')
 
     approved_memberships = ClassroomMembership.objects.filter(
         student=request.user, status='approved'

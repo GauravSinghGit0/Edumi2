@@ -1,68 +1,105 @@
+import itertools
 from django.test import TestCase
 from django.contrib.auth import get_user_model
-import factory
-from factory import Faker, post_generation
-from factory.django import DjangoModelFactory
 from accounts.models import UserProfile
 
 User = get_user_model()
+_user_seq = itertools.count(1)
 
 
-class UserFactory(DjangoModelFactory):
-    """Factory for creating test users"""
-    class Meta:
-        model = User
-        django_get_or_create = ('username',)
-
-    username = factory.Sequence(lambda n: f"user_{n}")
-    email = factory.LazyAttribute(lambda o: f"{o.username}@example.com")
-    first_name = Faker('first_name')
-    last_name = Faker('last_name')
-    password = 'testpass123'
-
+class UserFactory:
+    """Factory for creating test users without external factory_boy dependency."""
     @classmethod
-    def _create(cls, model_class, *args, **kwargs):
-        """Override to use set_password for hashing"""
+    def create(cls, **kwargs):
+        return cls(**kwargs)
+
+    def __new__(cls, **kwargs):
+        seq = next(_user_seq)
+        username = kwargs.pop('username', f"user_{seq}")
+        email = kwargs.pop('email', f"{username}@example.com")
         password = kwargs.pop('password', 'testpass123')
-        user = super()._create(model_class, *args, **kwargs)
+        first_name = kwargs.pop('first_name', f"User{seq}")
+        last_name = kwargs.pop('last_name', 'Test')
+        user, _ = User.objects.get_or_create(
+            username=username,
+            defaults={
+                'email': email,
+                'first_name': first_name,
+                'last_name': last_name,
+            }
+        )
         user.set_password(password)
         user.save()
         return user
 
 
-class TeacherUserFactory(UserFactory):
-    """Factory for teacher users"""
-    username = factory.Sequence(lambda n: f"teacher_{n}")
+class TeacherUserFactory:
+    """Factory for teacher users without external factory_boy dependency."""
+    @classmethod
+    def create(cls, **kwargs):
+        return cls(**kwargs)
 
-    @post_generation
-    def profile(self, create, extracted, **kwargs):
-        if create:
-            UserProfile.objects.update_or_create(
-                user=self,
-                defaults={
-                    'user_type': 'teacher',
-                    'employee_id': f'EMP{self.id:04d}',
-                    'department': 'Computer Science'
-                }
-            )
+    def __new__(cls, **kwargs):
+        seq = next(_user_seq)
+        username = kwargs.pop('username', f"teacher_{seq}")
+        email = kwargs.pop('email', f"{username}@example.com")
+        password = kwargs.pop('password', 'testpass123')
+        first_name = kwargs.pop('first_name', f"Teacher{seq}")
+        last_name = kwargs.pop('last_name', 'Test')
+        user, _ = User.objects.get_or_create(
+            username=username,
+            defaults={
+                'email': email,
+                'first_name': first_name,
+                'last_name': last_name,
+            }
+        )
+        user.set_password(password)
+        user.save()
+        UserProfile.objects.update_or_create(
+            user=user,
+            defaults={
+                'user_type': 'teacher',
+                'employee_id': f'EMP{user.id:04d}',
+                'department': 'Computer Science'
+            }
+        )
+        return user
 
 
-class StudentUserFactory(UserFactory):
-    """Factory for student users"""
-    username = factory.Sequence(lambda n: f"student_{n}")
+class StudentUserFactory:
+    """Factory for student users without external factory_boy dependency."""
+    @classmethod
+    def create(cls, **kwargs):
+        return cls(**kwargs)
 
-    @post_generation
-    def profile(self, create, extracted, **kwargs):
-        if create:
-            UserProfile.objects.update_or_create(
-                user=self,
-                defaults={
-                    'user_type': 'student',
-                    'student_id': f'STU{self.id:04d}',
-                    'grade': '10',
-                    'branch': 'Science'
-                }
-            )
+    def __new__(cls, **kwargs):
+        seq = next(_user_seq)
+        username = kwargs.pop('username', f"student_{seq}")
+        email = kwargs.pop('email', f"{username}@example.com")
+        password = kwargs.pop('password', 'testpass123')
+        first_name = kwargs.pop('first_name', f"Student{seq}")
+        last_name = kwargs.pop('last_name', 'Test')
+        user, _ = User.objects.get_or_create(
+            username=username,
+            defaults={
+                'email': email,
+                'first_name': first_name,
+                'last_name': last_name,
+            }
+        )
+        user.set_password(password)
+        user.save()
+        UserProfile.objects.update_or_create(
+            user=user,
+            defaults={
+                'user_type': 'student',
+                'student_id': f'STU{user.id:04d}',
+                'grade': '10',
+                'branch': 'Science'
+            }
+        )
+        return user
 
 
 class BaseTestCase(TestCase):

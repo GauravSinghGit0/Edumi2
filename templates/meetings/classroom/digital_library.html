@@ -5,8 +5,8 @@
 {% block title %}Digital Library — EduMi{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/study_materials.css' %}">
-<link rel="stylesheet" href="{% static 'css/rag_assistant.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/classroom/study_materials.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/ai_assistant/rag_assistant.css' %}">
 <style>
     .ai-prompt-input:focus {
         box-shadow: none;
@@ -16,6 +16,9 @@
 
 {% block content %}
 <div class="materials-hub-container">
+    {% if breadcrumbs %}
+    {% include "components/breadcrumbs.html" with crumbs=breadcrumbs %}
+    {% endif %}
 
     <!-- CATALOG VIEW SECTION (Image 1) -->
     <div id="catalogViewSection">
@@ -282,8 +285,8 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/study_materials.js' %}"></script>
-<script src="{% static 'js/rag_assistant.js' %}"></script>
+<script src="{% static 'js/modules/classroom/study_materials.js' %}"></script>
+<script src="{% static 'js/modules/ai_assistant/rag_assistant.js' %}"></script>
 <script>
     var currentActiveView = window.currentActiveView || 'catalog';
     window.currentActiveView = currentActiveView;

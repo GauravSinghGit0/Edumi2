@@ -3,11 +3,6 @@
 
 {% block page_title %}Executive Dashboard | EduMi Admin{% endblock %}
 
-{% block admin_extra_css %}
-<!-- ApexCharts from CDNJS -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.49.0/apexcharts.min.js"></script>
-{% endblock %}
-
 {% block admin_page_header %}
 <nav class="admin-breadcrumbs" aria-label="Breadcrumbs">
     <a href="{% url 'admin_panel' %}">Home</a>
@@ -613,24 +608,15 @@
 {% endblock admin_content %}
 
 {% block admin_extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.49.0/apexcharts.min.js" defer></script>
 <script>
-// Modal Open/Close helpers
-function openModal(id) {
-    const el = document.getElementById(id);
-    if (el) el.classList.add('active');
-}
-function closeModal(id) {
-    const el = document.getElementById(id);
-    if (el) el.classList.remove('active');
-}
-
 // ─────────────────────────────────────────────────────────────
 // APEXCHARTS DASHBOARD ENGINE (DARK-MODE & SKELETON INTEGRATED)
 // ─────────────────────────────────────────────────────────────
 (function() {
-    let attendanceChart = null;
-    let workloadChart = null;
-    let currentRange = 7;
+    window.attendanceChart = null;
+    window.workloadChart = null;
+    window.currentRange = 7;
 
     function isDarkMode() {
         return document.documentElement.classList.contains('dark-mode') || document.body.classList.contains('dark-mode');
@@ -653,7 +639,7 @@ function closeModal(id) {
     }
 
     window.switchChartRange = function(range) {
-        currentRange = range;
+        window.currentRange = range;
         const btn7d = document.getElementById('btn-chart-7d');
         const btn30d = document.getElementById('btn-chart-30d');
         if (btn7d && btn30d) {
@@ -669,8 +655,15 @@ function closeModal(id) {
         const workSkeleton = document.getElementById('chart-workload-skeleton');
         const workEl = document.getElementById('chart-workload');
 
-        if (attSkeleton && !attendanceChart) attSkeleton.style.display = 'flex';
-        if (workSkeleton && !workloadChart) workSkeleton.style.display = 'flex';
+        if (!attEl || !workEl) return;
+
+        if (typeof ApexCharts === 'undefined') {
+            setTimeout(() => loadDashboardCharts(range), 150);
+            return;
+        }
+
+        if (attSkeleton && !window.attendanceChart) attSkeleton.style.display = 'flex';
+        if (workSkeleton && !window.workloadChart) workSkeleton.style.display = 'flex';
 
         fetch(`/admin/api/dashboard-metrics/?range=${range}`)
             .then(res => res.json())
@@ -741,15 +734,13 @@ function closeModal(id) {
                     }
                 };
 
-                if (!attendanceChart) {
-                    attendanceChart = new ApexCharts(attEl, attOptions);
-                    attendanceChart.render();
-                } else {
-                    attendanceChart.updateOptions({
-                        xaxis: { categories: data.categories },
-                        series: attOptions.series
-                    });
+                if (window.attendanceChart) {
+                    try { window.attendanceChart.destroy(); } catch(e){}
+                    window.attendanceChart = null;
                 }
+                attEl.innerHTML = '';
+                window.attendanceChart = new ApexCharts(attEl, attOptions);
+                window.attendanceChart.render();
 
                 // ── Stacked Bar Chart: Submissions vs Quiz Completions ──
                 const workOptions = {
@@ -796,24 +787,45 @@ function closeModal(id) {
                     }
                 };
 
-                if (!workloadChart) {
-                    workloadChart = new ApexCharts(workEl, workOptions);
-                    workloadChart.render();
-                } else {
-                    workloadChart.updateOptions({
-                        xaxis: { categories: data.categories },
-                        series: workOptions.series
-                    });
+                if (window.workloadChart) {
+                    try { window.workloadChart.destroy(); } catch(e){}
+                    window.workloadChart = null;
                 }
+                workEl.innerHTML = '';
+                window.workloadChart = new ApexCharts(workEl, workOptions);
+                window.workloadChart.render();
             })
             .catch(err => {
                 console.error("Failed to load dashboard metrics:", err);
+                if (attSkeleton) attSkeleton.style.display = 'none';
+                if (workSkeleton) workSkeleton.style.display = 'none';
             });
     }
 
-    // Initialize on load
-    document.addEventListener('DOMContentLoaded', () => {
-        loadDashboardCharts(7);
+    function initCharts() {
+        if (!window.ApexCharts) {
+            setTimeout(initCharts, 50);
+            return;
+        }
+        if (document.getElementById('chart-attendance')) {
+            loadDashboardCharts(window.currentRange);
+        }
+    }
+
+    // Initialize on both standard DOM and Turbo Drive loads
+    document.addEventListener('DOMContentLoaded', initCharts);
+    document.addEventListener('turbo:load', initCharts);
+
+    // Clean up chart instances before Turbo caches the DOM
+    document.addEventListener('turbo:before-cache', () => {
+        if (window.attendanceChart) {
+            try { window.attendanceChart.destroy(); } catch(e){}
+            window.attendanceChart = null;
+        }
+        if (window.workloadChart) {
+            try { window.workloadChart.destroy(); } catch(e){}
+            window.workloadChart = null;
+        }
     });
 
     // Theme toggle observer
@@ -823,8 +835,8 @@ function closeModal(id) {
             setTimeout(() => {
                 const dark = isDarkMode();
                 const theme = { mode: dark ? 'dark' : 'light' };
-                if (attendanceChart) attendanceChart.updateOptions({ theme: theme, tooltip: theme });
-                if (workloadChart) workloadChart.updateOptions({ theme: theme, tooltip: theme });
+                if (window.attendanceChart) window.attendanceChart.updateOptions({ theme: theme, tooltip: theme });
+                if (window.workloadChart) window.workloadChart.updateOptions({ theme: theme, tooltip: theme });
             }, 50);
         });
     }

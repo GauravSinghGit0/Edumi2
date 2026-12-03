@@ -32,6 +32,18 @@ from common.validators import (
 from .project_views import convert_legacy_project_to_timeline
 
 
+def _spawn_asset_metadata_probe(asset_id, file_path):
+    """Probe uploaded media asset duration asynchronously without blocking the upload response."""
+    def _probe():
+        try:
+            meta = ffmpeg_utils.get_metadata(file_path)
+            ProjectAsset.objects.filter(id=asset_id).update(duration_seconds=meta.get("duration", 0.0))
+        except Exception:
+            pass
+
+    threading.Thread(target=_probe, daemon=True).start()
+
+
 @login_required
 @require_POST
 def upload_audio_temp(request, pk):
@@ -168,13 +180,7 @@ def upload_asset(request, pk):
     )
 
     if not asset.duration_seconds and asset_type in ("video", "audio"):
-        def _async_asset_metadata(asset_id, file_path):
-            try:
-                meta = ffmpeg_utils.get_metadata(file_path)
-                ProjectAsset.objects.filter(id=asset_id).update(duration_seconds=meta.get("duration", 0.0))
-            except Exception:
-                pass
-        threading.Thread(target=_async_asset_metadata, args=(asset.id, asset.file.path), daemon=True).start()
+        _spawn_asset_metadata_probe(asset.id, asset.file.path)
 
     return JsonResponse({
         "success": True,
@@ -337,13 +343,7 @@ def chunked_upload_view(request):
                             asset.file.save(clean_filename, File(final_file))
 
                         if not asset.duration_seconds and asset_type in ("video", "audio"):
-                            def _async_asset_meta(asset_id, file_path):
-                                try:
-                                    meta = ffmpeg_utils.get_metadata(file_path)
-                                    ProjectAsset.objects.filter(id=asset_id).update(duration_seconds=meta.get("duration", 0.0))
-                                except Exception:
-                                    pass
-                            threading.Thread(target=_async_asset_meta, args=(asset.id, asset.file.path), daemon=True).start()
+                            _spawn_asset_metadata_probe(asset.id, asset.file.path)
 
                         os.remove(final_file_path)
                         try:

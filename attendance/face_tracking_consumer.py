@@ -401,31 +401,8 @@ class FaceTrackingConsumer(AsyncWebsocketConsumer):
             }
 
     def _estimate_emotion(self, np_img, face_location, landmarks=None) -> str:
-        """
-        Lightweight attention & pose estimation using YuNet landmarks geometry.
-        Self-contained, Apache 2.0 compliant (zero external models or dlib).
-        """
-        if not landmarks or len(landmarks) < 5:
-            return 'focused'
-
-        try:
-            r_eye, l_eye, nose, r_mouth, l_mouth = landmarks[:5]
-            # Eye horizontal tilt (head roll / distraction proxy)
-            eye_dy = abs(r_eye[1] - l_eye[1])
-            eye_dx = abs(r_eye[0] - l_eye[0]) + 1e-6
-            tilt_ratio = eye_dy / eye_dx
-
-            # Mouth width vs eye distance
-            mouth_w = abs(r_mouth[0] - l_mouth[0])
-
-            if tilt_ratio > 0.35:
-                return 'distracted'
-            elif mouth_w > eye_dx * 0.85:
-                return 'happy'
-            else:
-                return 'focused'
-        except Exception:
-            return 'focused'
+        from .face_service import estimate_emotion_from_landmarks
+        return estimate_emotion_from_landmarks(landmarks)
 
     # ── DB helpers ────────────────────────────────────────────────
 
@@ -441,54 +418,8 @@ class FaceTrackingConsumer(AsyncWebsocketConsumer):
     @database_sync_to_async
     def _load_all_embeddings(self) -> list:
         """Load all active face embeddings for students in this meeting's classroom."""
-        from meetings.models import Meeting
-        from .models import StudentFaceProfile
-        from .encryption_service import FaceEncryptionService
-
-        try:
-            meeting   = Meeting.objects.select_related('classroom').get(
-                meeting_code=self.meeting_code
-            )
-            classroom = meeting.classroom
-        except Exception:
-            return []
-
-        # Get all approved students in the classroom
-        if classroom:
-            from meetings.models import ClassroomMembership
-            student_ids = ClassroomMembership.objects.filter(
-                classroom=classroom, status='approved'
-            ).values_list('student_id', flat=True)
-        else:
-            student_ids = []
-
-        profiles = StudentFaceProfile.objects.filter(
-            student_id__in=student_ids, is_active=True
-        ).select_related('student', 'student__userprofile')
-
-        enc_svc = FaceEncryptionService()
-        result  = []
-        for p in profiles:
-            try:
-                vec = enc_svc.decrypt_embedding(bytes(p.face_embedding_encrypted))
-                if isinstance(vec, dict):
-                    vec = vec.get('data', [])
-                if not vec:
-                    continue
-                name = (
-                    p.student.get_full_name()
-                    or getattr(p.student, 'userprofile', None) and p.student.userprofile.display_name
-                    or p.student.username
-                )
-                result.append({
-                    'user_id': p.student_id,
-                    'name':    name,
-                    'vec':     vec,
-                })
-            except Exception as exc:
-                logger.warning(f'Could not load embedding for {p.student.username}: {exc}')
-
-        return result
+        from .face_service import load_meeting_face_embeddings
+        return load_meeting_face_embeddings(self.meeting_code)
 
     @database_sync_to_async
     def _get_match_threshold(self) -> float:

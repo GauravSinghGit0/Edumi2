@@ -1,5 +1,5 @@
 /**
- * static/js/identity_sync.js
+ * static/js/core/identity.js
  * Centralized Identification System Client — Single Source of Truth (SSOT)
  * Listens for real-time WebSocket identity updates and dynamically updates active DOM components.
  */
@@ -8,7 +8,6 @@
     'use strict';
 
     if (window.EdumiIdentity) {
-        // Already initialized singleton — just trigger DOM update on current page
         if (window.EdumiIdentity.currentUser) {
             window.EdumiIdentity.updateDOMForUser(window.EdumiIdentity.currentUser);
         }
@@ -25,11 +24,9 @@
         }
 
         init() {
-            // Load initial identity from page meta or API
             this.fetchCurrentIdentity();
             this.bindWebSocketListener();
 
-            // Re-apply DOM updates on Turbo navigation
             document.addEventListener('turbo:load', () => {
                 if (this.currentUser) {
                     this.updateDOMForUser(this.currentUser);
@@ -102,15 +99,12 @@
         }
 
         onIdentityUpdated(identity) {
-            // Update local user if it matches current user
             if (this.currentUser && identity.user_id === this.currentUser.user_id) {
                 this.currentUser = identity;
             }
 
-            // Trigger DOM update for matching user elements
             this.updateDOMForUser(identity);
 
-            // Notify custom JS listeners
             this.listeners.forEach(fn => {
                 try { fn(identity); } catch(e) {}
             });
@@ -161,6 +155,5 @@
         }
     }
 
-    // Expose global identity manager instance
     window.EdumiIdentity = new IdentitySyncManager();
 })();

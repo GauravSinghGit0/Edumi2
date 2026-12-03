@@ -31,7 +31,7 @@ from meetings.tasks import generate_meeting_summary
 from accounts.notification_utils import notify_meeting_started, notify_meeting_cancelled
 from attendance.face_service import get_face_service
 from attendance.models import StudentFaceProfile, AttendanceRecord
-from common.utils import is_ajax_request
+from common.utils import is_ajax_request, is_admin
 
 
 def generate_meeting_code():
@@ -43,7 +43,11 @@ def generate_meeting_code():
 def create_meeting(request):
     """Teacher creates a standalone meeting."""
     if not hasattr(request.user, 'userprofile') or request.user.userprofile.user_type != 'teacher':
-        return redirect('login')
+        if not (request.user.is_superuser or request.user.is_staff):
+            messages.warning(request, "Only faculty members can create meetings.")
+            if hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'student':
+                return redirect('student_dashboard')
+            return redirect('home')
 
     if request.method == 'POST':
         title = request.POST.get('title', '').strip()
@@ -103,7 +107,10 @@ def teacher_meetings(request):
             teacher=request.user, classroom__isnull=True
         ).exclude(meeting_code__startswith='CAM_').select_related('teacher', 'classroom')
     else:
-        return redirect('login')
+        messages.warning(request, "This area is restricted to faculty members.")
+        if hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'student':
+            return redirect('student_meetings')
+        return redirect('home')
 
     sleeping_meetings = meetings.filter(status='live', sleep_status='sleeping')
     active_meetings = meetings.exclude(sleep_status='sleeping')
@@ -118,7 +125,12 @@ def teacher_meetings(request):
 def student_meetings(request):
     """Student views upcoming/live meetings in their classrooms."""
     if not hasattr(request.user, 'userprofile') or request.user.userprofile.user_type != 'student':
-        return redirect('login')
+        if hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'teacher':
+            return redirect('teacher_meetings')
+        elif request.user.is_superuser or request.user.is_staff:
+            return redirect('admin_all_meetings')
+        messages.warning(request, "This area is restricted to students.")
+        return redirect('home')
 
     my_classroom_ids = ClassroomMembership.objects.filter(
         student=request.user, status='approved'
@@ -609,48 +621,61 @@ def leave_meeting(request, meeting_id):
 
 @login_required
 def get_participants(request, meeting_id):
-    """Return list of active participants for a meeting."""
+    """Return list of active participants for a meeting with authorization verification."""
     meeting = get_object_or_404(Meeting, id=meeting_id)
+
+    # Verify authorization: host, admin, active participant, or approved classroom member
+    is_host = (meeting.teacher == request.user)
+    is_admin_user = is_admin(request.user) or request.user.is_superuser
+    is_participant = MeetingParticipant.objects.filter(meeting=meeting, user=request.user, is_active=True).exists()
+    is_classroom_student = bool(
+        meeting.classroom and
+        meeting.classroom.memberships.filter(student=request.user, status='approved').exists()
+    )
+
+    if not (is_host or is_admin_user or is_participant or is_classroom_student):
+        return JsonResponse({'status': 'error', 'message': 'Access denied: not a meeting participant or classroom member.'}, status=403)
+
     participants = MeetingParticipant.objects.filter(meeting=meeting, is_active=True)
     data = [{'id': p.user.id, 'username': p.user.username, 'is_host': p.user == meeting.teacher} for p in participants]
     return JsonResponse({'participants': data})
+
+
+def _mutate_meeting_action(request, meeting_id, action):
+    """Shared owner/superuser-guarded handler for deleting or cancelling a meeting."""
+    is_ajax = is_ajax_request(request)
+    meeting = get_object_or_404(Meeting, id=meeting_id)
+    if meeting.teacher != request.user and not request.user.is_superuser:
+        if is_ajax:
+            return JsonResponse({'status': 'error', 'message': 'Permission denied'})
+        messages.error(request, 'Permission denied.')
+        return redirect('teacher_meetings')
+
+    title = meeting.title
+    if action == 'delete':
+        meeting.delete()
+        msg = f"Meeting '{title}' has been deleted."
+    else:
+        meeting.status = 'cancelled'
+        meeting.save()
+        notify_meeting_cancelled(meeting, meeting.classroom)
+        msg = f"Meeting '{title}' has been cancelled."
+
+    if is_ajax:
+        return JsonResponse({'status': 'success'})
+    messages.success(request, msg)
+    return redirect(request.META.get('HTTP_REFERER') or 'teacher_meetings')
 
 
 @login_required
 @require_http_methods(["POST"])
 def delete_meeting(request, meeting_id):
     """Teacher/admin permanently deletes a meeting."""
-    is_ajax = is_ajax_request(request)
-    meeting = get_object_or_404(Meeting, id=meeting_id)
-    if meeting.teacher != request.user and not request.user.is_superuser:
-        if is_ajax:
-            return JsonResponse({'status': 'error', 'message': 'Permission denied'})
-        messages.error(request, 'Permission denied.')
-        return redirect('teacher_meetings')
-    title = meeting.title
-    meeting.delete()
-    if is_ajax:
-        return JsonResponse({'status': 'success'})
-    messages.success(request, f"Meeting '{title}' has been deleted.")
-    return redirect(request.META.get('HTTP_REFERER') or 'teacher_meetings')
+    return _mutate_meeting_action(request, meeting_id, action='delete')
 
 
 @login_required
 @require_http_methods(["POST"])
 def cancel_meeting(request, meeting_id):
     """Teacher/admin cancels a scheduled meeting and notifies participants."""
-    is_ajax = is_ajax_request(request)
-    meeting = get_object_or_404(Meeting, id=meeting_id)
-    if meeting.teacher != request.user and not request.user.is_superuser:
-        if is_ajax:
-            return JsonResponse({'status': 'error', 'message': 'Permission denied'})
-        messages.error(request, 'Permission denied.')
-        return redirect('teacher_meetings')
-    title = meeting.title
-    meeting.status = 'cancelled'
-    meeting.save()
-    notify_meeting_cancelled(meeting, meeting.classroom)
-    if is_ajax:
-        return JsonResponse({'status': 'success'})
-    messages.success(request, f"Meeting '{title}' has been cancelled.")
-    return redirect(request.META.get('HTTP_REFERER') or 'teacher_meetings')
+    return _mutate_meeting_action(request, meeting_id, action='cancel')

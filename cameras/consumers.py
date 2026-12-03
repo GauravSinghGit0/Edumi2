@@ -265,148 +265,31 @@ class AudioConsumer(AsyncWebsocketConsumer):
             logger.warning(f"Error checking camera access: {e}")
             return False
 
-    async def start_rtsp_audio_relay(self):
-        """Extracts audio from RTSP and broadcasts to group"""
-        if self.camera_id in rtsp_relays:
+    async def _run_audio_relay(
+        self,
+        relay_dict,
+        header_prefix,
+        group_prefix,
+        sender_channel_name,
+        label,
+        loglevel,
+        stop_fn,
+    ):
+        """Shared FFmpeg RTSP-to-WebM/Opus audio relay loop."""
+        if self.camera_id in relay_dict:
             return
 
-        # Diagnostic: Log the event loop type
         loop = asyncio.get_running_loop()
-        logger.info(f"RTSP Audio Relay starting on loop: {type(loop).__name__}")
+        logger.info(f"{label} starting on loop: {type(loop).__name__}")
         if sys.platform == 'win32' and 'Proactor' not in type(loop).__name__:
-            logger.error("WARNING: Not using ProactorEventLoop on Windows! Subprocesses will fail.")
-
-        try:
-            camera = await database_sync_to_async(Camera.objects.get)(id=self.camera_id)
-            rtsp_url = camera.get_full_rtsp_url()
-            
-            # THE "ULTIMATE" AUDIO FIX - Attempt 4: High-Sensitivity discovery
-            # 1. Increase probe to 40MB - some cameras have huge GOP sizes that hide audio
-            # 2. Use -map 0:a? to capture ALL possible audio tracks
-            # 3. Apply a massive 20x gain and high-intensity normalization
-            cmd = [
-                get_ffmpeg_binary(), '-y', '-hide_banner', '-loglevel', 'info',
-                '-nostdin',
-                '-rtsp_transport', 'tcp', 
-                '-probesize', '40M', '-analyzeduration', '40M',
-                '-i', rtsp_url,
-                '-vn', 
-                '-map', '0:a?', 
-                '-acodec', 'libopus', '-b:a', '128k', '-ar', '48000', '-ac', '2',
-                '-af', 'volume=10.0,aresample=async=1:min_hard_comp=0.1:first_pts=0',
-                '-fflags', '+genpts+discardcorrupt+igndts+nobuffer+flush_packets',
-                '-f', 'webm',
-                'pipe:1'
-            ]
-            
-            logger.info(f"Starting FFmpeg Audio Relay for camera {self.camera_id}")
-            
-            try:
-                process = await asyncio.create_subprocess_exec(
-                    *cmd,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE
-                )
-                is_async_process = True
-            except (NotImplementedError, Exception) as e:
-                # Catching Exception too because some loop implementations might raise different errors
-                # or Python 3.14+ might have changed the error type
-                if isinstance(e, NotImplementedError) or "NotImplementedError" in str(type(e)):
-                    logger.warning(f"asyncio subprocess not supported on loop {type(loop).__name__}. Falling back to synchronous Popen.")
-                else:
-                    logger.error(f"Unexpected error starting async subprocess: {e}")
-                
-                # Fallback: Start process using standard subprocess and a thread to feed the queue
-                process = subprocess.Popen(
-                    cmd,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    bufsize=0 # Unbuffered
-                )
-                is_async_process = False
-
-            rtsp_relays[self.camera_id] = process
-            header_key = f'relay_{self.camera_id}'
-            monitor_group = f'camera_monitor_{self.camera_id}'
-            
-            # Read from pipe and broadcast
-            first_chunk = True
-            
-            while self.camera_id in rtsp_relays:
-                try:
-                    # Read larger chunks for header and stability
-                    chunk_size = 65536 if first_chunk else 4096
-                    
-                    if is_async_process:
-                        chunk = await asyncio.wait_for(process.stdout.read(chunk_size), timeout=15.0)
-                    else:
-                        # For synchronous process, we use run_in_executor to avoid blocking the event loop
-                        chunk = await asyncio.get_event_loop().run_in_executor(
-                            None, process.stdout.read, chunk_size
-                        )
-                    
-                    if not chunk:
-                        if is_async_process:
-                            err_data = await process.stderr.read()
-                        else:
-                            err_data = process.stderr.read()
-                            
-                        if err_data:
-                            logger.error(f"FFmpeg Relay Error (Cam {self.camera_id}): {err_data.decode()}")
-                        break
-                    
-                    if first_chunk:
-                        logger.info(f"Captured Audio Header for Cam {self.camera_id} ({len(chunk)} bytes)")
-                        audio_headers[header_key] = chunk
-                        first_chunk = False
-
-                    await self.channel_layer.group_send(
-                        monitor_group,
-                        {
-                            'type': 'audio_chunk',
-                            'data': chunk,
-                            'sender_channel_name': 'rtsp_relay'
-                        }
-                    )
-                except asyncio.TimeoutError:
-                    logger.warning(f"RTSP Audio Relay Timeout (Cam {self.camera_id})")
-                    break
-                except Exception as e:
-                    logger.error(f"Error reading from relay pipe: {e}")
-                    break
-        except Exception as e:
-            logger.error(f"RTSP Audio Relay Critical Error (Cam {self.camera_id}): {str(e)}")
-            logger.error(traceback.format_exc())
-        finally:
-            self.stop_rtsp_audio_relay()
-
-    def stop_rtsp_audio_relay(self):
-        if self.camera_id in rtsp_relays:
-            process = rtsp_relays.pop(self.camera_id)
-            try:
-                process.terminate()
-            except Exception as e:
-                logger.warning(f"Error terminating RTSP relay process: {e}")
-            
-            header_key = f'relay_{self.camera_id}'
-            if self.camera_id not in relay_listeners or relay_listeners[self.camera_id] <= 0:
-                if header_key in audio_headers:
-                    del audio_headers[header_key]
-
-    async def start_ip_cam_audio_relay(self):
-        """Extracts audio from RTSP and broadcasts to the student group (camera_audio_{id})."""
-        if self.camera_id in ip_cam_relays:
-            return
-
-        loop = asyncio.get_running_loop()
-        logger.info(f"IP-Cam Audio Relay (students) starting on loop: {type(loop).__name__}")
+            logger.warning(f"Not using ProactorEventLoop on Windows for {label}.")
 
         try:
             camera = await database_sync_to_async(Camera.objects.get)(id=self.camera_id)
             rtsp_url = camera.get_full_rtsp_url()
 
             cmd = [
-                get_ffmpeg_binary(), '-y', '-hide_banner', '-loglevel', 'warning',
+                get_ffmpeg_binary(), '-y', '-hide_banner', '-loglevel', loglevel,
                 '-nostdin',
                 '-rtsp_transport', 'tcp',
                 '-probesize', '40M', '-analyzeduration', '40M',
@@ -420,7 +303,7 @@ class AudioConsumer(AsyncWebsocketConsumer):
                 'pipe:1'
             ]
 
-            logger.info(f"Starting FFmpeg IP-Cam Audio Relay for camera {self.camera_id}")
+            logger.info(f"Starting FFmpeg {label} for camera {self.camera_id}")
 
             try:
                 process = await asyncio.create_subprocess_exec(
@@ -430,7 +313,7 @@ class AudioConsumer(AsyncWebsocketConsumer):
                 )
                 is_async_process = True
             except (NotImplementedError, Exception) as e:
-                logger.warning(f"asyncio subprocess not supported ({e}). Falling back to Popen.")
+                logger.warning(f"asyncio subprocess not supported on loop {type(loop).__name__} ({e}). Falling back to Popen.")
                 process = subprocess.Popen(
                     cmd,
                     stdout=subprocess.PIPE,
@@ -439,13 +322,12 @@ class AudioConsumer(AsyncWebsocketConsumer):
                 )
                 is_async_process = False
 
-            ip_cam_relays[self.camera_id] = process
-            header_key = f'ip_cam_{self.camera_id}'
-            student_group = f'camera_audio_{self.camera_id}'
-
+            relay_dict[self.camera_id] = process
+            header_key = f'{header_prefix}{self.camera_id}'
+            target_group = f'{group_prefix}{self.camera_id}'
             first_chunk = True
 
-            while self.camera_id in ip_cam_relays:
+            while self.camera_id in relay_dict:
                 try:
                     chunk_size = 65536 if first_chunk else 4096
 
@@ -457,48 +339,74 @@ class AudioConsumer(AsyncWebsocketConsumer):
                         )
 
                     if not chunk:
-                        if is_async_process:
-                            err_data = await process.stderr.read()
-                        else:
-                            err_data = process.stderr.read()
+                        err_data = await process.stderr.read() if is_async_process else process.stderr.read()
                         if err_data:
-                            logger.error(f"FFmpeg IP-Cam Relay Error (Cam {self.camera_id}): {err_data.decode()}")
+                            logger.error(f"FFmpeg {label} Error (Cam {self.camera_id}): {err_data.decode()}")
                         break
 
                     if first_chunk:
-                        logger.info(f"IP-Cam Audio Header captured for Cam {self.camera_id} ({len(chunk)} bytes)")
+                        logger.info(f"Captured {label} Header for Cam {self.camera_id} ({len(chunk)} bytes)")
                         audio_headers[header_key] = chunk
                         first_chunk = False
 
                     await self.channel_layer.group_send(
-                        student_group,
+                        target_group,
                         {
                             'type': 'audio_chunk',
                             'data': chunk,
-                            'sender_channel_name': 'ip_cam_relay'
+                            'sender_channel_name': sender_channel_name
                         }
                     )
                 except asyncio.TimeoutError:
-                    logger.warning(f"IP-Cam Audio Relay Timeout (Cam {self.camera_id})")
+                    logger.warning(f"{label} Timeout (Cam {self.camera_id})")
                     break
                 except Exception as e:
-                    logger.error(f"Error reading from IP-Cam relay pipe: {e}")
+                    logger.error(f"Error reading from {label} pipe: {e}")
                     break
         except Exception as e:
-            logger.error(f"IP-Cam Audio Relay Critical Error (Cam {self.camera_id}): {str(e)}")
+            logger.error(f"{label} Critical Error (Cam {self.camera_id}): {str(e)}")
             logger.error(traceback.format_exc())
         finally:
-            self.stop_ip_cam_audio_relay()
+            stop_fn()
 
-    def stop_ip_cam_audio_relay(self):
-        if self.camera_id in ip_cam_relays:
-            process = ip_cam_relays.pop(self.camera_id)
+    def _stop_audio_relay(self, relay_dict, listener_dict, header_prefix, label):
+        if self.camera_id in relay_dict:
+            process = relay_dict.pop(self.camera_id)
             try:
                 process.terminate()
             except Exception as e:
-                logger.warning(f"Error terminating IP-Cam relay process: {e}")
+                logger.warning(f"Error terminating {label} process: {e}")
 
-            header_key = f'ip_cam_{self.camera_id}'
-            if self.camera_id not in ip_cam_listeners or ip_cam_listeners[self.camera_id] <= 0:
-                if header_key in audio_headers:
-                    del audio_headers[header_key]
+            header_key = f'{header_prefix}{self.camera_id}'
+            if self.camera_id not in listener_dict or listener_dict[self.camera_id] <= 0:
+                audio_headers.pop(header_key, None)
+
+    async def start_rtsp_audio_relay(self):
+        """Extracts audio from RTSP and broadcasts to group."""
+        await self._run_audio_relay(
+            relay_dict=rtsp_relays,
+            header_prefix='relay_',
+            group_prefix='camera_monitor_',
+            sender_channel_name='rtsp_relay',
+            label='RTSP Audio Relay',
+            loglevel='info',
+            stop_fn=self.stop_rtsp_audio_relay,
+        )
+
+    def stop_rtsp_audio_relay(self):
+        self._stop_audio_relay(rtsp_relays, relay_listeners, 'relay_', 'RTSP relay')
+
+    async def start_ip_cam_audio_relay(self):
+        """Extracts audio from RTSP and broadcasts to the student group (camera_audio_{id})."""
+        await self._run_audio_relay(
+            relay_dict=ip_cam_relays,
+            header_prefix='ip_cam_',
+            group_prefix='camera_audio_',
+            sender_channel_name='ip_cam_relay',
+            label='IP-Cam Audio Relay (students)',
+            loglevel='warning',
+            stop_fn=self.stop_ip_cam_audio_relay,
+        )
+
+    def stop_ip_cam_audio_relay(self):
+        self._stop_audio_relay(ip_cam_relays, ip_cam_listeners, 'ip_cam_', 'IP-Cam relay')

@@ -22,6 +22,9 @@ def check_classroom_access(classroom, user):
     """Returns (has_access, is_teacher) tuple for a given classroom and user."""
     if not user.is_authenticated:
         return False, False
+    is_admin = bool(user.is_superuser or user.is_staff or (hasattr(user, 'userprofile') and user.userprofile.user_type == 'admin'))
+    if is_admin:
+        return True, True
     is_teacher = (classroom.teacher_id == user.id)
     if is_teacher:
         return True, True
@@ -299,6 +302,30 @@ def classroom_materials_view(request, classroom_id):
     for m in all_materials:
         m.is_bookmarked = m.id in bookmarked_ids
 
+    # Breadcrumb structure
+    is_admin = bool(request.user.is_superuser or request.user.is_staff or (hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'admin'))
+    if is_admin:
+        breadcrumbs = [
+            {'title': 'Control Center', 'url': 'admin_panel', 'icon': 'layout-dashboard'},
+            {'title': 'Courses', 'url': 'admin_all_classrooms', 'icon': 'book-open'},
+            {'title': classroom.title, 'url': f'/meetings/classroom/{classroom.id}/'},
+            {'title': 'Study Materials & Library', 'icon': 'book-open'},
+        ]
+    elif is_teacher:
+        breadcrumbs = [
+            {'title': 'Dashboard', 'url': 'teacher_dashboard', 'icon': 'layout-dashboard'},
+            {'title': 'My Classrooms', 'url': 'teacher_classrooms', 'icon': 'school'},
+            {'title': classroom.title, 'url': f'/meetings/classroom/{classroom.id}/'},
+            {'title': 'Study Materials & Library', 'icon': 'book-open'},
+        ]
+    else:
+        breadcrumbs = [
+            {'title': 'Student Hub', 'url': 'student_dashboard', 'icon': 'layout-dashboard'},
+            {'title': 'Classrooms', 'url': 'student_classrooms', 'icon': 'school'},
+            {'title': classroom.title, 'url': f'/meetings/classroom/{classroom.id}/'},
+            {'title': 'Study Materials & Library', 'icon': 'book-open'},
+        ]
+
     return render(request, 'meetings/classroom/classroom_materials.html', {
         'classroom': classroom,
         'is_teacher': is_teacher,
@@ -308,6 +335,7 @@ def classroom_materials_view(request, classroom_id):
         'current_query': query,
         'current_unit': unit_filter,
         'total_materials_count': classroom.study_materials.count(),
+        'breadcrumbs': breadcrumbs,
     })
 
 
@@ -592,6 +620,22 @@ def digital_library_view(request):
     for m in materials:
         m.is_bookmarked = m.id in bookmarked_ids
 
+    if request.user.is_superuser or user_type == 'admin':
+        breadcrumbs = [
+            {'title': 'Control Center', 'url': 'admin_panel', 'icon': 'layout-dashboard'},
+            {'title': 'Digital Library', 'icon': 'book-marked'},
+        ]
+    elif user_type == 'teacher':
+        breadcrumbs = [
+            {'title': 'Dashboard', 'url': 'teacher_dashboard', 'icon': 'layout-dashboard'},
+            {'title': 'Digital Library', 'icon': 'book-marked'},
+        ]
+    else:
+        breadcrumbs = [
+            {'title': 'Student Hub', 'url': 'student_dashboard', 'icon': 'layout-dashboard'},
+            {'title': 'Digital Library', 'icon': 'book-marked'},
+        ]
+
     return render(request, 'meetings/classroom/digital_library.html', {
         'classrooms': classrooms,
         'materials': materials,
@@ -600,4 +644,5 @@ def digital_library_view(request):
         'current_classroom': classroom_filter,
         'bookmarks_only': bookmarks_only,
         'total_count': materials.count(),
+        'breadcrumbs': breadcrumbs,
     })

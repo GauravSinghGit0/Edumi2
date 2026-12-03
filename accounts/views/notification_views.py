@@ -35,33 +35,14 @@ def notifications_list(request):
     })
 
 
-@login_required
-@require_http_methods(["POST"])
-def mark_notification_read(request, notification_id):
-    """Mark a single notification as read."""
+def _set_notification_read_state(request, notification_id, mark_read):
+    """Shared handler to mark a single notification read or unread."""
+    action_label = "read" if mark_read else "unread"
     try:
         notification = get_object_or_404(Notification, id=notification_id, recipient=request.user)
-        notification.mark_as_read()
-        unread_count = Notification.get_unread_count(request.user)
-        return JsonResponse({
-            'status': 'success',
-            'unread_count': unread_count
-        })
-    except Exception as e:
-        logger.exception("Failed to mark notification %s as read for user %s: %s", notification_id, request.user.id, e)
-        return JsonResponse({
-            'status': 'error',
-            'message': 'Failed to update notification status'
-        }, status=500)
-
-
-@login_required
-@require_http_methods(["POST"])
-def mark_notification_unread(request, notification_id):
-    """Mark a single notification as unread."""
-    try:
-        notification = get_object_or_404(Notification, id=notification_id, recipient=request.user)
-        if notification.is_read:
+        if mark_read:
+            notification.mark_as_read()
+        elif notification.is_read:
             notification.is_read = False
             notification.save(update_fields=['is_read'])
         unread_count = Notification.get_unread_count(request.user)
@@ -70,11 +51,25 @@ def mark_notification_unread(request, notification_id):
             'unread_count': unread_count
         })
     except Exception as e:
-        logger.exception("Failed to mark notification %s as unread for user %s: %s", notification_id, request.user.id, e)
+        logger.exception("Failed to mark notification %s as %s for user %s: %s", notification_id, action_label, request.user.id, e)
         return JsonResponse({
             'status': 'error',
             'message': 'Failed to update notification status'
         }, status=500)
+
+
+@login_required
+@require_http_methods(["POST"])
+def mark_notification_read(request, notification_id):
+    """Mark a single notification as read."""
+    return _set_notification_read_state(request, notification_id, mark_read=True)
+
+
+@login_required
+@require_http_methods(["POST"])
+def mark_notification_unread(request, notification_id):
+    """Mark a single notification as unread."""
+    return _set_notification_read_state(request, notification_id, mark_read=False)
 
 
 @login_required

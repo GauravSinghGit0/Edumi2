@@ -8,7 +8,6 @@ from .utils import (
     _get_owned_project,
     _apply_new_working_file,
     extract_video_metadata,
-    generate_thumbnail,
 )
 from .project_views import (
     project_list,
@@ -51,7 +50,6 @@ __all__ = [
     '_get_owned_project',
     '_apply_new_working_file',
     'extract_video_metadata',
-    'generate_thumbnail',
     'project_detail',
     'project_delete',
     'project_rename',

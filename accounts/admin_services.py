@@ -70,8 +70,9 @@ def get_system_health(livekit_online=None):
     from cameras.models import Camera
 
     # 1. LiveKit SFU Status
-    lk = check_livekit(timeout=1.5)
-    livekit_online = (lk['status'] == 'operational')
+    if livekit_online is None:
+        lk = check_livekit(timeout=1.5)
+        livekit_online = (lk['status'] == 'operational')
 
     # 2. Redis Latency & State
     rd = check_redis(timeout=1.5)
@@ -424,7 +425,7 @@ def compute_raw_admin_dashboard_stats():
         att_7d_present = att_7d_qs.filter(status__in=['present', 'late']).count()
         avg_attendance = round((att_7d_present / att_7d_total) * 100, 1)
     else:
-        avg_attendance = 94.5  # Institutional baseline if attendance tracking is starting
+        avg_attendance = 0.0
 
     att_prev_qs = AttendanceRecord.objects.filter(date__gte=(now - timedelta(days=14)).date(), date__lt=(now - timedelta(days=7)).date())
     att_prev_total = att_prev_qs.count()
@@ -444,7 +445,7 @@ def compute_raw_admin_dashboard_stats():
         if day_tot > 0:
             rate = round((day_att.filter(status__in=['present', 'late']).count() / day_tot) * 100, 1)
         else:
-            rate = avg_attendance
+            rate = 0.0
         attendance_trend.append(rate)
     sparkline_attendance_svg = generate_sparkline_svg(attendance_trend, stroke_color="#10b981")
 

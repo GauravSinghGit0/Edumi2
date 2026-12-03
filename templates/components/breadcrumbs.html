@@ -1,0 +1,41 @@
+{% load static %}
+{% comment %}
+Reusable Universal Breadcrumbs Component
+Usage:
+  {% include "components/breadcrumbs.html" with crumbs=breadcrumbs %}
+Where crumbs is a list of items:
+  [{'title': 'Classrooms', 'url': 'teacher_classrooms', 'icon': 'school'}, {'title': classroom.title}]
+{% endcomment %}
+
+<nav class="app-breadcrumbs" aria-label="Breadcrumb">
+    <ol class="app-breadcrumbs-list">
+        {% for crumb in crumbs %}
+        <li class="app-breadcrumb-item {% if forloop.last %}app-breadcrumb-item--current{% endif %}">
+            {% if not forloop.last and crumb.url %}
+                {% if '/' in crumb.url %}
+                <a href="{{ crumb.url }}" class="app-breadcrumb-link">
+                    {% if crumb.icon %}<i data-lucide="{{ crumb.icon }}" class="app-breadcrumb-icon"></i>{% endif %}
+                    <span>{{ crumb.title }}</span>
+                </a>
+                {% elif crumb.arg %}
+                <a href="{% url crumb.url crumb.arg %}" class="app-breadcrumb-link">
+                    {% if crumb.icon %}<i data-lucide="{{ crumb.icon }}" class="app-breadcrumb-icon"></i>{% endif %}
+                    <span>{{ crumb.title }}</span>
+                </a>
+                {% else %}
+                <a href="{% url crumb.url %}" class="app-breadcrumb-link">
+                    {% if crumb.icon %}<i data-lucide="{{ crumb.icon }}" class="app-breadcrumb-icon"></i>{% endif %}
+                    <span>{{ crumb.title }}</span>
+                </a>
+                {% endif %}
+                <i data-lucide="chevron-right" class="app-breadcrumb-sep"></i>
+            {% else %}
+                <span class="app-breadcrumb-current">
+                    {% if crumb.icon %}<i data-lucide="{{ crumb.icon }}" class="app-breadcrumb-icon"></i>{% endif %}
+                    <span>{{ crumb.title }}</span>
+                </span>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+</nav>

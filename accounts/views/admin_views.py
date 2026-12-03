@@ -47,11 +47,22 @@ def check_admin(user):
     return user.is_authenticated and (user.is_superuser or (hasattr(user, 'userprofile') and user.userprofile.user_type == 'admin'))
 
 
+def handle_unauthorized_admin(request):
+    """Graceful redirect for non-admin users to avoid infinite login bounces."""
+    if request.user.is_authenticated:
+        messages.warning(request, "Access restricted to administrators.")
+        user_type = getattr(request.user.userprofile, 'user_type', None) if hasattr(request.user, 'userprofile') else None
+        if user_type == 'teacher':
+            return redirect('teacher_dashboard')
+        return redirect('student_dashboard')
+    return redirect('login')
+
+
 @login_required
 def admin_panel(request):
     """Admin dashboard with comprehensive real database metrics and activity feed."""
     if not check_admin(request.user):
-        return redirect('login')
+        return handle_unauthorized_admin(request)
 
     stats = get_admin_dashboard_stats()
 
@@ -65,10 +76,12 @@ def admin_panel(request):
         cache.set('livekit_service_health', livekit_online, 15)
 
     all_cameras = Camera.objects.all().order_by('-created_at')[:10]
+    all_teachers = User.objects.filter(userprofile__user_type='teacher', is_active=True).order_by('first_name', 'username')
 
     return render(request, 'accounts/admin/admin_panel.html', {
         **stats,
         'all_cameras': all_cameras,
+        'all_teachers_list': all_teachers,
         'streaming_service_online': stats.get('system_health', {}).get('livekit', {}).get('online', False),
     })
 
@@ -1391,11 +1404,8 @@ def admin_schedule_meeting(request):
     return redirect('admin_all_meetings')
 
 
-@login_required
-@require_POST
-@admin_permission_required('manage_courses')
-def admin_approve_student(request, classroom_id, student_id):
-    """Approve a student's pending membership request for a classroom."""
+def _moderate_student_membership(request, classroom_id, student_id, new_status):
+    """Approve or reject a student's pending classroom membership with audit logging."""
     if not check_admin(request.user):
         messages.error(request, "Permission denied.")
         return redirect('admin_panel')
@@ -1403,25 +1413,43 @@ def admin_approve_student(request, classroom_id, student_id):
     membership = ClassroomMembership.objects.filter(classroom_id=classroom_id, student_id=student_id).first()
     if membership:
         old_status = membership.status
-        membership.status = 'approved'
-        membership.approved_by = request.user
-        membership.save(update_fields=['status', 'approved_by'])
+        membership.status = new_status
+        update_fields = ['status']
+        if new_status == 'approved':
+            membership.approved_by = request.user
+            update_fields.append('approved_by')
+            audit_action = AdminAuditTrail.ACTION_ENROLLMENT_APPROVED
+        else:
+            audit_action = AdminAuditTrail.ACTION_ENROLLMENT_REJECTED
+
+        membership.save(update_fields=update_fields)
         log_admin_action(
             request,
-            AdminAuditTrail.ACTION_ENROLLMENT_APPROVED,
+            audit_action,
             target=membership,
             changes={
                 'classroom_id': classroom_id,
                 'student_id': student_id,
                 'student_username': membership.student.username,
-                'status': {'before': old_status, 'after': 'approved'}
+                'status': {'before': old_status, 'after': new_status}
             }
         )
-        messages.success(request, f"Approved student @{membership.student.username} for classroom.")
+        if new_status == 'approved':
+            messages.success(request, f"Approved student @{membership.student.username} for classroom.")
+        else:
+            messages.warning(request, f"Rejected membership request for student @{membership.student.username}.")
     else:
         messages.error(request, "Membership request not found.")
 
     return redirect('admin_classroom_detail', classroom_id=classroom_id)
+
+
+@login_required
+@require_POST
+@admin_permission_required('manage_courses')
+def admin_approve_student(request, classroom_id, student_id):
+    """Approve a student's pending membership request for a classroom."""
+    return _moderate_student_membership(request, classroom_id, student_id, 'approved')
 
 
 @login_required
@@ -1429,31 +1457,7 @@ def admin_approve_student(request, classroom_id, student_id):
 @admin_permission_required('manage_courses')
 def admin_reject_student(request, classroom_id, student_id):
     """Reject a student's pending membership request for a classroom."""
-    if not check_admin(request.user):
-        messages.error(request, "Permission denied.")
-        return redirect('admin_panel')
-
-    membership = ClassroomMembership.objects.filter(classroom_id=classroom_id, student_id=student_id).first()
-    if membership:
-        old_status = membership.status
-        membership.status = 'rejected'
-        membership.save(update_fields=['status'])
-        log_admin_action(
-            request,
-            AdminAuditTrail.ACTION_ENROLLMENT_REJECTED,
-            target=membership,
-            changes={
-                'classroom_id': classroom_id,
-                'student_id': student_id,
-                'student_username': membership.student.username,
-                'status': {'before': old_status, 'after': 'rejected'}
-            }
-        )
-        messages.warning(request, f"Rejected membership request for student @{membership.student.username}.")
-    else:
-        messages.error(request, "Membership request not found.")
-
-    return redirect('admin_classroom_detail', classroom_id=classroom_id)
+    return _moderate_student_membership(request, classroom_id, student_id, 'rejected')
 
 
 @login_required
@@ -1794,10 +1798,8 @@ def admin_reports(request):
     return render(request, 'accounts/admin/reports.html', context)
 
 
-@login_required
-@admin_permission_required('export_data')
-def admin_export_report_csv(request, report_type):
-    """Generates a downloadable CSV document for the specified report and audit-logs it."""
+def _admin_export_report(request, report_type, fmt):
+    """Shared handler to export an admin analytics report as CSV or PDF and audit-log it."""
     if not check_admin(request.user):
         return HttpResponse("Permission denied", status=403)
 
@@ -1805,45 +1807,34 @@ def admin_export_report_csv(request, report_type):
         return HttpResponse("Invalid report type", status=400)
 
     import accounts.report_services as rs
-    response = rs.export_report_csv(report_type, request.GET.dict())
+    exporter = rs.export_report_csv if fmt == 'csv' else rs.export_report_pdf
+    response = exporter(report_type, request.GET.dict())
 
     log_admin_action(
         request,
         AdminAuditTrail.ACTION_DATA_EXPORTED,
-        target={'type': 'Report', 'id': report_type, 'label': f"{report_type.replace('_', ' ').title()} Report (CSV)"},
+        target={'type': 'Report', 'id': report_type, 'label': f"{report_type.replace('_', ' ').title()} Report ({fmt.upper()})"},
         changes={
             'report_type': report_type,
-            'format': 'csv',
+            'format': fmt,
             'filters': request.GET.dict()
         }
     )
     return response
+
+
+@login_required
+@admin_permission_required('export_data')
+def admin_export_report_csv(request, report_type):
+    """Generates a downloadable CSV document for the specified report and audit-logs it."""
+    return _admin_export_report(request, report_type, 'csv')
 
 
 @login_required
 @admin_permission_required('export_data')
 def admin_export_report_pdf(request, report_type):
     """Renders and downloads a publication-grade PDF document via ReportLab and audit-logs it."""
-    if not check_admin(request.user):
-        return HttpResponse("Permission denied", status=403)
-
-    if report_type not in ('attendance', 'engagement', 'user_activity', 'course_performance'):
-        return HttpResponse("Invalid report type", status=400)
-
-    import accounts.report_services as rs
-    response = rs.export_report_pdf(report_type, request.GET.dict())
-
-    log_admin_action(
-        request,
-        AdminAuditTrail.ACTION_DATA_EXPORTED,
-        target={'type': 'Report', 'id': report_type, 'label': f"{report_type.replace('_', ' ').title()} Report (PDF)"},
-        changes={
-            'report_type': report_type,
-            'format': 'pdf',
-            'filters': request.GET.dict()
-        }
-    )
-    return response
+    return _admin_export_report(request, report_type, 'pdf')
 
 
 # ==============================================================================

@@ -1,210 +1,423 @@
 {% extends 'layouts/sidebar_base.html' %}
 {% load static %}
 
-{% block page_title %}Teacher Console | EduMi{% endblock %}
+{% block page_title %}Faculty Command Hub | EduMi{% endblock %}
 
 {% block content %}
-<style>
-    .dashboard-container {
-        max-width: var(--container-max-width);
-        margin: 0 auto;
-        padding: var(--space-md) var(--space-lg);
-    }
-    
-    .stats-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: var(--space-md);
-        margin-bottom: var(--space-lg);
-    }
-
-    /* Layout Split */
-    .dashboard-layout {
-        display: grid;
-        grid-template-columns: 1fr 340px;
-        gap: var(--space-lg);
-    }
-    
-    .glass-card {
-        background: var(--color-bg-card);
-        border-radius: var(--radius-lg);
-        border: 1px solid var(--color-border);
-        padding: var(--space-lg);
-        box-shadow: var(--shadow-sm);
-    }
-    .card-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: var(--space-md);
-    }
-    .card-title {
-        font-size: var(--font-size-lg);
-        font-weight: var(--font-weight-bold);
-        color: var(--color-text-main);
-        margin: 0;
-        display: flex;
-        align-items: center;
-        gap: var(--space-xs);
-    }
-    .card-title i { color: var(--color-primary); }
-    
-    /* Control Center Grid */
-    .control-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-        gap: var(--space-sm);
-    }
-    .control-item {
-        padding: var(--space-md);
-        border-radius: var(--radius-md);
-        border: 1px solid var(--color-border);
-        text-decoration: none;
-        color: var(--color-text-main);
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-xs);
-        transition: all 0.2s ease;
-        background: var(--color-bg-hover);
-    }
-    .control-item:hover {
-        background: var(--color-bg-card);
-        border-color: var(--color-primary);
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-md);
-    }
-    .control-item i { color: var(--color-primary); width: 22px; height: 22px; }
-    .control-item span { font-weight: var(--font-weight-semibold); font-size: var(--font-size-md); }
-    .control-item p { margin: 0; font-size: var(--font-size-xs); color: var(--color-text-muted); font-weight: var(--font-weight-regular); }
-
-    /* Schedule Timeline */
-    .timeline { position: relative; padding-left: var(--space-md); }
-    .timeline::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--color-border); }
-    
-    .timeline-item { position: relative; margin-bottom: var(--space-md); }
-    .timeline-item::before { content: ''; position: absolute; left: calc(var(--space-md) * -1); top: 0.4rem; width: 10px; height: 10px; border-radius: 50%; background: var(--color-primary); border: 2px solid var(--color-bg-card); transform: translateX(-50%); z-index: 2; }
-    
-    .timeline-content { background: var(--color-bg-hover); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-md); border: 1px solid var(--color-border); transition: all 0.2s; }
-    .timeline-content:hover { background: var(--color-bg-card); border-color: var(--color-primary); }
-    
-    .time-stamp { font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); color: var(--color-primary); text-transform: uppercase; margin-bottom: var(--space-2xs); display: block; }
-    .class-title { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--color-text-main); margin: 0 0 var(--space-2xs) 0; }
-    .class-meta { font-size: var(--font-size-xs); color: var(--color-text-muted); font-weight: var(--font-weight-regular); display: flex; align-items: center; gap: var(--space-xs); }
-
-    .live-badge { 
-        background: rgba(239, 68, 68, 0.1); 
-        color: var(--color-danger); 
-        padding: 0.2rem 0.5rem; 
-        border-radius: var(--radius-full); 
-        font-size: var(--font-size-xs); 
-        font-weight: var(--font-weight-bold); 
-        display: inline-flex; 
-        align-items: center; 
-        gap: 0.25rem;
-    }
-
-    @media (max-width: 1024px) {
-        .dashboard-layout { grid-template-columns: 1fr; }
-    }
-</style>
-
 <div class="dashboard-container">
-    {% include 'components/hero_banner.html' with title="Professor "|add:user.username category="ACADEMIC COMMAND CENTER" subtitle="Welcome back. You have "|add:scheduled_meetings|add:" active sessions today." action_url="/meetings/classroom/create/" action_label="Create New Room" action_icon="plus-circle" %}
+    {% url 'create_classroom' as create_classroom_url %}
 
-    <div class="stats-grid">
-        {% include 'components/stat_card.html' with icon="book-open" label="Total Courses" value=total_meetings bg_color="rgba(79, 70, 229, 0.1)" icon_color="var(--color-primary)" %}
-        {% include 'components/stat_card.html' with icon="radio" label="Live Classes" value=live_meetings value_id="liveMeetingsCount" bg_color="rgba(239, 68, 68, 0.1)" icon_color="var(--color-danger)" %}
-        {% include 'components/stat_card.html' with icon="users" label="Total Students" value=total_students bg_color="rgba(16, 185, 129, 0.1)" icon_color="var(--color-success)" %}
+    <!-- ─────────────────────────────────────────────────────────────
+         1. PREMIUM FACULTY HERO BANNER
+         ───────────────────────────────────────────────────────────── -->
+    <div class="teacher-hero">
+        <div class="hero-content">
+            <div class="hero-text">
+                <div class="hero-badges-strip">
+                    <span class="role-badge-pill">
+                        <i data-lucide="shield-check" style="width: 14px; height: 14px;"></i> FACULTY COMMAND HUB
+                    </span>
+                    <span class="dept-badge-pill">
+                        <i data-lucide="building" style="width: 13px; height: 13px;"></i> {{
+                        department|default:"Academic Faculty" }}
+                    </span>
+                    {% if live_meetings > 0 %}
+                    <span class="role-badge-pill"
+                        style="background: rgba(239, 68, 68, 0.25); border-color: rgba(239, 68, 68, 0.45); color: #fecaca;">
+                        <span class="pulse-dot-red"></span> {{ live_meetings }} SESSIONS LIVE NOW
+                    </span>
+                    {% endif %}
+                </div>
+                <h1>Prof. {{ user.get_full_name|default:user.username }}</h1>
+                <p>{{ hero_subtitle|default:"Welcome to your academic control center. Manage virtual lecture rooms,
+                    students, and live interactive video sessions." }}</p>
+            </div>
+
+            <div class="hero-actions-group">
+                <a href="{{ create_classroom_url }}" class="btn-hero-primary">
+                    <i data-lucide="plus-circle" style="width: 16px; height: 16px;"></i>
+                    <span>Create Course</span>
+                </a>
+                <a href="{% url 'teacher_meetings' %}" class="btn-hero-secondary">
+                    <i data-lucide="video" style="width: 16px; height: 16px;"></i>
+                    <span>Launch Session</span>
+                </a>
+            </div>
+        </div>
     </div>
 
-    <div class="dashboard-layout">
-        <div class="glass-card">
-            <div class="card-header">
-                <h2 class="card-title"><i data-lucide="layout-grid"></i> Control Center</h2>
+    <!-- ─────────────────────────────────────────────────────────────
+         2. PENDING ENROLLMENTS ATTENTION BAR (IF ANY)
+         ───────────────────────────────────────────────────────────── -->
+    {% if pending_enrollments > 0 %}
+    <div class="faculty-alert-card">
+        <div class="faculty-alert-left">
+            <div class="faculty-alert-icon">
+                <i data-lucide="user-check" style="width: 22px; height: 22px;"></i>
             </div>
-            <div class="control-grid">
-                <a href="{% url 'teacher_classrooms' %}" class="control-item">
-                    <i data-lucide="door-open"></i>
-                    <span>Classrooms</span>
-                    <p>Manage lecture halls and student rosters.</p>
+            <div>
+                <div style="font-weight: 800; font-size: 0.95rem; color: var(--color-text-main);">
+                    {{ pending_enrollments }} Student Enrollment Request{{ pending_enrollments|pluralize }} Awaiting
+                    Approval
+                </div>
+                <div style="font-size: 0.8rem; color: var(--color-text-muted); margin-top: 0.15rem;">
+                    Students have requested admission to your active classrooms and require faculty verification.
+                </div>
+            </div>
+        </div>
+        <a href="{% url 'teacher_classrooms' %}" class="btn-alert-action">
+            <i data-lucide="check-circle" style="width: 15px; height: 15px;"></i>
+            <span>Review Enrollments &rarr;</span>
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- ─────────────────────────────────────────────────────────────
+         3. MODERN KPI METRIC CARDS
+         ───────────────────────────────────────────────────────────── -->
+    <div class="faculty-kpi-grid">
+        <!-- KPI 1: Total Courses -->
+        <a href="{% url 'teacher_classrooms' %}" class="faculty-kpi-card">
+            <div class="kpi-icon-bubble kpi-bubble-purple">
+                <i data-lucide="book-open" style="width: 26px; height: 26px;"></i>
+            </div>
+            <div class="kpi-metric-info">
+                <div class="kpi-metric-val">{{ total_courses }}</div>
+                <div class="kpi-metric-lbl">Total Courses</div>
+                <div class="kpi-metric-sub">Active curricula managed</div>
+            </div>
+        </a>
+
+        <!-- KPI 2: Live Video Meetings -->
+        <a href="{% url 'teacher_meetings' %}" class="faculty-kpi-card">
+            <div class="kpi-icon-bubble kpi-bubble-red">
+                <i data-lucide="radio" style="width: 26px; height: 26px;"></i>
+            </div>
+            <div class="kpi-metric-info">
+                <div class="kpi-metric-val" id="liveMeetingsCount"
+                    style="color: {% if live_meetings > 0 %}#ef4444{% else %}inherit{% endif %};">
+                    {{ live_meetings }}
+                    {% if live_meetings > 0 %}<span class="pulse-dot-red"
+                        style="margin-left: 0.35rem; vertical-align: middle;"></span>{% endif %}
+                </div>
+                <div class="kpi-metric-lbl">Live Classes</div>
+                <div class="kpi-metric-sub">WebRTC video rooms active</div>
+            </div>
+        </a>
+
+        <!-- KPI 3: Total Enrolled Students -->
+        <a href="{% url 'teacher_classrooms' %}" class="faculty-kpi-card">
+            <div class="kpi-icon-bubble kpi-bubble-emerald">
+                <i data-lucide="users" style="width: 26px; height: 26px;"></i>
+            </div>
+            <div class="kpi-metric-info">
+                <div class="kpi-metric-val">{{ total_students }}</div>
+                <div class="kpi-metric-lbl">Enrolled Students</div>
+                <div class="kpi-metric-sub">Distinct learner profiles</div>
+            </div>
+        </a>
+
+        <!-- KPI 4: Attendance Rate -->
+        <a href="{% url 'classroom_attendance_history' %}" class="faculty-kpi-card">
+            <div class="kpi-icon-bubble kpi-bubble-blue">
+                <i data-lucide="check-circle-2" style="width: 26px; height: 26px;"></i>
+            </div>
+            <div class="kpi-metric-info">
+                <div class="kpi-metric-val">{{ attendance_rate }}%</div>
+                <div class="kpi-metric-lbl">Avg Attendance Rate</div>
+                <div class="kpi-metric-sub">14-day student participation</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- ─────────────────────────────────────────────────────────────
+         4. TWO-COLUMN SPLIT (CONTROL CENTER & SCHEDULE)
+         ───────────────────────────────────────────────────────────── -->
+    <div class="dashboard-layout">
+
+        <!-- LEFT COLUMN: CONTROL CENTER & MY CLASSROOMS -->
+        <div>
+            <!-- Quick Actions Control Center -->
+            <div class="glass-panel-card">
+                <div class="panel-header-custom">
+                    <h2 class="panel-title-custom">
+                        <i data-lucide="layout-grid"></i>
+                        <span>Faculty Control Center</span>
+                    </h2>
+                    <span style="font-size: 0.775rem; color: var(--color-text-muted); font-weight: 600;">High-frequency
+                        shortcuts</span>
+                </div>
+
+                <div class="control-actions-grid">
+                    <!-- Tile 1: Classrooms -->
+                    <a href="{% url 'teacher_classrooms' %}" class="control-tile">
+                        <div class="control-tile-icon-box"
+                            style="background: rgba(139, 92, 246, 0.12); color: #8b5cf6;">
+                            <i data-lucide="door-open" style="width: 20px; height: 20px;"></i>
+                        </div>
+                        <h4>Classrooms</h4>
+                        <p>Manage curricula, syllabi & rosters.</p>
+                    </a>
+
+                    <!-- Tile 2: Live Meeting Hub -->
+                    <a href="{% url 'teacher_meetings' %}" class="control-tile">
+                        <div class="control-tile-icon-box" style="background: rgba(239, 68, 68, 0.12); color: #ef4444;">
+                            <i data-lucide="video" style="width: 20px; height: 20px;"></i>
+                        </div>
+                        <h4>Session Hub</h4>
+                        <p>Launch, schedule & host video classes.</p>
+                    </a>
+
+                    <!-- Tile 3: Video Editor -->
+                    <a href="{% url 'project_list' %}" class="control-tile">
+                        <div class="control-tile-icon-box"
+                            style="background: rgba(245, 158, 11, 0.12); color: #d97706;">
+                            <i data-lucide="film" style="width: 20px; height: 20px;"></i>
+                        </div>
+                        <h4>Video Studio</h4>
+                        <p>Trim, merge & publish lecture recordings.</p>
+                    </a>
+
+                    <!-- Tile 4: Attendance History -->
+                    <a href="{% url 'classroom_attendance_history' %}" class="control-tile">
+                        <div class="control-tile-icon-box"
+                            style="background: rgba(16, 185, 129, 0.12); color: #059669;">
+                            <i data-lucide="clipboard-check" style="width: 20px; height: 20px;"></i>
+                        </div>
+                        <h4>Attendance & Audit</h4>
+                        <p>Biometric verification & presence records.</p>
+                    </a>
+
+                    <!-- Tile 5: Messaging & Communications -->
+                    <a href="{% url 'inbox' %}" class="control-tile">
+                        <div class="control-tile-icon-box"
+                            style="background: rgba(59, 130, 246, 0.12); color: #2563eb;">
+                            <i data-lucide="message-square" style="width: 20px; height: 20px;"></i>
+                        </div>
+                        <h4>Communications</h4>
+                        <p>Real-time messaging with your students.</p>
+                    </a>
+
+                    <!-- Tile 6: Analytics Studio -->
+                    <a href="{% url 'recording_analytics' %}" class="control-tile">
+                        <div class="control-tile-icon-box"
+                            style="background: rgba(99, 102, 241, 0.12); color: #6366f1;">
+                            <i data-lucide="bar-chart-3" style="width: 20px; height: 20px;"></i>
+                        </div>
+                        <h4>Analytics Studio</h4>
+                        <p>Track learner retention & engagement scores.</p>
+                    </a>
+
+                    <!-- Tile 7: Profile & Biometrics -->
+                    <a href="{% url 'profile_view' user.username %}" class="control-tile">
+                        <div class="control-tile-icon-box"
+                            style="background: rgba(100, 116, 139, 0.12); color: #475569;">
+                            <i data-lucide="user-cog" style="width: 20px; height: 20px;"></i>
+                        </div>
+                        <h4>Faculty Profile</h4>
+                        <p>Update credentials, bio & security settings.</p>
+                    </a>
+
+                    {% if user.is_superuser or user.is_staff %}
+                    <!-- Tile 8: System Admin -->
+                    <a href="{% url 'admin_panel' %}" class="control-tile">
+                        <div class="control-tile-icon-box" style="background: rgba(220, 38, 38, 0.12); color: #dc2626;">
+                            <i data-lucide="shield-alert" style="width: 20px; height: 20px;"></i>
+                        </div>
+                        <h4>Admin Panel</h4>
+                        <p>Institutional oversight & system security.</p>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Active Classrooms Overview -->
+            <div class="glass-panel-card">
+                <div class="panel-header-custom">
+                    <h2 class="panel-title-custom">
+                        <i data-lucide="graduation-cap"></i>
+                        <span>My Active Courses</span>
+                    </h2>
+                    <a href="{% url 'teacher_classrooms' %}" class="panel-link-action">
+                        View All ({{ total_courses }}) &rarr;
+                    </a>
+                </div>
+
+                {% if active_classrooms_list %}
+                <div class="classrooms-deck">
+                    {% for c in active_classrooms_list %}
+                    <div class="classroom-strip-item">
+                        <div style="display: flex; align-items: center; gap: 0.85rem; flex: 1; min-width: 0;">
+                            <span class="classroom-code-badge">{{ c.class_code }}</span>
+                            <div style="min-width: 0;">
+                                <div
+                                    style="font-weight: 700; font-size: 0.925rem; color: var(--color-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                    {{ c.title }}
+                                </div>
+                                <div
+                                    style="font-size: 0.775rem; color: var(--color-text-muted); display: flex; align-items: center; gap: 0.5rem; margin-top: 0.15rem;">
+                                    <span><i data-lucide="users"
+                                            style="width: 12px; height: 12px; vertical-align: middle;"></i> {{
+                                        c.approved_count|default:"0" }} enrolled</span>
+                                    <span>&bull;</span>
+                                    <span>Created {{ c.created_at|date:"M d, Y" }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <a href="{% url 'classroom_detail' c.id %}" class="btn-enter-room">
+                                <span>Open Course</span>
+                                <i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i>
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div style="text-align: center; padding: 2rem 1rem; color: var(--color-text-muted);">
+                    <div
+                        style="width: 48px; height: 48px; border-radius: 50%; background: rgba(139, 92, 246, 0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; margin: 0 auto 0.75rem;">
+                        <i data-lucide="book-plus" style="width: 24px; height: 24px;"></i>
+                    </div>
+                    <div style="font-weight: 700; font-size: 0.95rem; color: var(--color-text-main);">No Courses Created
+                        Yet</div>
+                    <p style="font-size: 0.8rem; margin: 0.25rem 0 1rem;">Set up your first virtual lecture room to
+                        invite students and host live classes.</p>
+                    <a href="{{ create_classroom_url }}" class="btn-hero-primary"
+                        style="padding: 0.55rem 1.15rem; font-size: 0.8rem;">
+                        <i data-lucide="plus" style="width: 14px; height: 14px;"></i> Create Course Room
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: TODAY'S SCHEDULE & STATUS -->
+        <div>
+            <!-- Today's Schedule Card -->
+            <div class="glass-panel-card">
+                <div class="panel-header-custom">
+                    <h2 class="panel-title-custom">
+                        <i data-lucide="calendar"></i>
+                        <span>Today's Schedule</span>
+                    </h2>
+                    <a href="{% url 'teacher_meetings' %}" class="panel-link-action">All &rarr;</a>
+                </div>
+
+                <div class="schedule-timeline-custom">
+                    {% for meeting in today_meetings %}
+                    <div class="timeline-node">
+                        <div class="timeline-dot {% if meeting.status == 'live' %}live{% endif %}"></div>
+                        <div class="timeline-bubble-content">
+                            <div
+                                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                                <span
+                                    style="font-size: 0.75rem; font-weight: 800; color: var(--color-primary); letter-spacing: 0.03em;">
+                                    {{ meeting.scheduled_time|date:"h:i A" }}
+                                </span>
+                                {% if meeting.status == 'live' %}
+                                <span class="badge-gradient-live">
+                                    <span class="pulse-dot-red"
+                                        style="background: #fff; width: 6px; height: 6px;"></span> LIVE NOW
+                                </span>
+                                {% else %}
+                                <span class="badge-scheduled">Scheduled</span>
+                                {% endif %}
+                            </div>
+
+                            <div
+                                style="font-weight: 700; font-size: 0.925rem; color: var(--color-text-main); margin-bottom: 0.25rem;">
+                                {{ meeting.title }}
+                            </div>
+
+                            <div
+                                style="font-size: 0.775rem; color: var(--color-text-muted); display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
+                                <div style="display: flex; align-items: center; gap: 0.35rem;">
+                                    <i data-lucide="map-pin" style="width: 13px; height: 13px;"></i>
+                                    <span>{% if meeting.classroom %}{{ meeting.classroom.title|truncatechars:22 }}{%
+                                        else %}Online Room{% endif %}</span>
+                                </div>
+
+                                {% if meeting.meeting_code %}
+                                <a href="{% url 'join_meeting' meeting.meeting_code %}"
+                                    style="padding: 0.3rem 0.75rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; {% if meeting.status == 'live' %}background: #ef4444; color: #fff; box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);{% else %}background: var(--color-primary); color: #fff;{% endif %}">
+                                    <i data-lucide="video" style="width: 12px; height: 12px;"></i>
+                                    {% if meeting.status == 'live' %}Enter Room{% else %}Start Session{% endif %}
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div style="text-align: center; padding: 2.25rem 1rem; color: var(--color-text-muted);">
+                        <div
+                            style="width: 44px; height: 44px; border-radius: 50%; background: var(--color-bg-hover); color: var(--color-text-muted); display: flex; align-items: center; justify-content: center; margin: 0 auto 0.75rem;">
+                            <i data-lucide="coffee" style="width: 22px; height: 22px;"></i>
+                        </div>
+                        <div style="font-weight: 700; font-size: 0.95rem; color: var(--color-text-main);">No Classes
+                            Scheduled Today</div>
+                        <p style="font-size: 0.8rem; margin: 0.25rem 0 0;">All teaching lectures for today are clear.
+                            Use this time to prepare lesson plans or review submissions.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <a href="{% url 'teacher_meetings' %}"
+                    style="display: flex; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; padding: 0.65rem; margin-top: 1.25rem; border-radius: var(--radius-md); border: 1px dashed var(--color-border); background: var(--color-bg-hover); color: var(--color-text-main); font-weight: 700; font-size: 0.8rem; cursor: pointer; text-decoration: none; transition: all 0.15s ease;">
+                    <i data-lucide="calendar-plus" style="width: 14px; height: 14px;"></i>
+                    <span>Schedule Academic Session</span>
                 </a>
-                <a href="{% url 'teacher_meetings' %}" class="control-item">
-                    <i data-lucide="video"></i>
-                    <span>Session Hub</span>
-                    <p>Start, stop, and schedule live meetings.</p>
-                </a>
-                <a href="{% url 'project_list' %}" class="control-item">
-                    <i data-lucide="film"></i>
-                    <span>Video Editor</span>
-                    <p>Trim, merge and annotate lecture recordings.</p>
-                </a>
-                <a href="{% url 'inbox' %}" class="control-item">
-                    <i data-lucide="message-circle"></i>
-                    <span>Communications</span>
-                    <p>Messaging with students and colleagues.</p>
-                </a>
-                <a href="{% url 'recording_analytics' %}" class="control-item">
-                    <i data-lucide="bar-chart-2"></i>
-                    <span>Analytics Studio</span>
-                    <p>Monitor metrics and track engagement trends.</p>
-                </a>
-                <a href="{% url 'classroom_attendance_history' %}" class="control-item">
-                    <i data-lucide="clipboard-check"></i>
-                    <span>Attendance Reports</span>
-                    <p>View historical attendance data and analytics.</p>
-                </a>
-                <a href="{% url 'profile_view' user.username %}" class="control-item">
-                    <i data-lucide="settings"></i>
-                    <span>Account Settings</span>
-                    <p>Manage your identity and security settings.</p>
-                </a>
-                {% if user.is_superuser %}
-                <a href="{% url 'admin_panel' %}" class="control-item">
-                    <i data-lucide="shield"></i>
-                    <span>System Admin</span>
-                    <p>Configure institution-wide security protocols.</p>
+            </div>
+
+            <!-- Faculty Identity & Biometrics Status Card -->
+            <div class="glass-panel-card" style="padding: 1.25rem;">
+                <div
+                    style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+                    <span
+                        style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted);">Biometric
+                        Identity</span>
+                    {% if face_registered %}
+                    <span class="role-badge-pill"
+                        style="background: rgba(16, 185, 129, 0.12); color: #10b981; border-color: rgba(16, 185, 129, 0.3); font-size: 0.68rem; padding: 0.2rem 0.55rem;">
+                        <i data-lucide="check-circle" style="width: 11px; height: 11px;"></i> Face ID Synced
+                    </span>
+                    {% else %}
+                    <span class="role-badge-pill"
+                        style="background: rgba(245, 158, 11, 0.12); color: #d97706; border-color: rgba(245, 158, 11, 0.3); font-size: 0.68rem; padding: 0.2rem 0.55rem;">
+                        <i data-lucide="alert-circle" style="width: 11px; height: 11px;"></i> Setup Required
+                    </span>
+                    {% endif %}
+                </div>
+                <div
+                    style="font-size: 0.8rem; color: var(--color-text-muted); line-height: 1.4; margin-bottom: 0.85rem;">
+                    {% if face_registered %}
+                    Your neural facial biometric template is registered and ready for high-fidelity multi-camera
+                    classroom verification.
+                    {% else %}
+                    Register your face model to enable automated faculty roll verification during physical lecture room
+                    sessions.
+                    {% endif %}
+                </div>
+                {% if not face_registered %}
+                <a href="{% url 'face_setup' %}" data-turbo="false"
+                    style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; font-weight: 700; color: var(--color-primary); text-decoration: none;">
+                    <i data-lucide="camera" style="width: 14px; height: 14px;"></i> Register Facial Template &rarr;
                 </a>
                 {% endif %}
             </div>
         </div>
 
-        <div class="glass-card">
-            <div class="card-header">
-                <h2 class="card-title"><i data-lucide="calendar"></i> Today's Schedule</h2>
-            </div>
-            <div class="timeline">
-                {% for meeting in today_meetings %}
-                <div class="timeline-item">
-                    <span class="time-stamp">{{ meeting.scheduled_time|date:"h:i A" }}
-                        {% if meeting.status == 'live' %}
-                        <span class="live-badge"><i data-lucide="circle" style="width:8px;fill:currentColor;"></i> LIVE</span>
-                        {% endif %}
-                    </span>
-                    <div class="timeline-content">
-                        <h4 class="class-title">{{ meeting.title }}</h4>
-                        <div class="class-meta">
-                            <i data-lucide="map-pin" style="width:14px;"></i>
-                            {% if meeting.classroom %}{{ meeting.classroom.name }}{% else %}Online Session{% endif %}
-                        </div>
-                    </div>
-                </div>
-                {% empty %}
-                <div class="timeline-item">
-                    <div class="timeline-content" style="text-align:center;">
-                        <h4 class="class-title">No Classes Scheduled</h4>
-                        <div class="class-meta">Enjoy your academic break!</div>
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-            <a href="{% url 'teacher_meetings' %}" style="display:block; width:100%; padding:0.65rem; margin-top:var(--space-md); border-radius:var(--radius-md); border:1px dashed var(--color-border); background:none; color:var(--color-text-muted); font-weight:var(--font-weight-semibold); font-size:var(--font-size-xs); cursor:pointer; text-decoration:none; text-align:center;">View Academic Calendar</a>
-        </div>
     </div>
 </div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        if (window.lucide) lucide.createIcons();
-    });
+    function refreshIcons() {
+        if (window.lucide && lucide.createIcons) {
+            lucide.createIcons();
+        }
+    }
+    document.addEventListener('DOMContentLoaded', refreshIcons);
+    document.addEventListener('turbo:load', refreshIcons);
 </script>
 {% endblock %}

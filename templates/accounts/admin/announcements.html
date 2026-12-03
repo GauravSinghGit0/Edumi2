@@ -438,34 +438,38 @@
             </div>
         </div>
     </div>
+{% endblock admin_content %}
 
+{% block admin_extra_js %}
 <script>
-    function toggleAudienceTarget(val) {
+    window.toggleAudienceTarget = function(val) {
         const courseContainer = document.getElementById('courseTargetContainer');
         const deptContainer = document.getElementById('deptTargetContainer');
         const finalInput = document.getElementById('finalTargetId');
 
         if (val === 'course') {
-            courseContainer.style.display = 'block';
-            deptContainer.style.display = 'none';
-            finalInput.value = document.getElementById('courseTarget').value;
+            if (courseContainer) courseContainer.style.display = 'block';
+            if (deptContainer) deptContainer.style.display = 'none';
+            if (finalInput) finalInput.value = document.getElementById('courseTarget')?.value || '';
         } else if (val === 'department') {
-            deptContainer.style.display = 'block';
-            courseContainer.style.display = 'none';
-            finalInput.value = document.getElementById('deptTarget').value;
+            if (deptContainer) deptContainer.style.display = 'block';
+            if (courseContainer) courseContainer.style.display = 'none';
+            if (finalInput) finalInput.value = document.getElementById('deptTarget')?.value || '';
         } else {
-            courseContainer.style.display = 'none';
-            deptContainer.style.display = 'none';
-            finalInput.value = '';
+            if (courseContainer) courseContainer.style.display = 'none';
+            if (deptContainer) deptContainer.style.display = 'none';
+            if (finalInput) finalInput.value = '';
         }
-    }
+    };
 
-    function syncTargetId(val) {
-        document.getElementById('finalTargetId').value = val;
-    }
+    window.syncTargetId = function(val) {
+        const finalInput = document.getElementById('finalTargetId');
+        if (finalInput) finalInput.value = val;
+    };
 
-    function updateCharCount(textarea) {
-        document.getElementById('charCount').textContent = textarea.value.length;
-    }
+    window.updateCharCount = function(textarea) {
+        const countEl = document.getElementById('charCount');
+        if (countEl) countEl.textContent = textarea.value.length;
+    };
 </script>
-{% endblock %}
+{% endblock admin_extra_js %}

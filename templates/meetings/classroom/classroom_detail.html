@@ -4,8 +4,8 @@
 {% block page_title %}{{ classroom.title }}{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/classroom_detail.css' %}">
-<link rel="stylesheet" href="{% static 'css/study_materials.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/classroom/classroom_detail.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/classroom/study_materials.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -14,6 +14,10 @@
      data-conversation-id="{{ conversation.id|default:'' }}"
      data-username="{{ user.username }}">
     
+    {% if breadcrumbs %}
+    {% include "components/breadcrumbs.html" with crumbs=breadcrumbs %}
+    {% endif %}
+
     <!-- Hero Banner Partial -->
     {% include 'meetings/partials/classroom/hero.html' %}
 
@@ -84,6 +88,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/classroom_detail.js' %}"></script>
-<script src="{% static 'js/study_materials.js' %}"></script>
+<script src="{% static 'js/modules/classroom/classroom_card.js' %}" defer></script>
+<script src="{% static 'js/modules/classroom/classroom_detail.js' %}"></script>
+<script src="{% static 'js/modules/classroom/study_materials.js' %}"></script>
 {% endblock %}

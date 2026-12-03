@@ -5,7 +5,9 @@
 {% block title %}Manage Lectures - Edumi{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/admin_modern.css' %}">
+{% if not request.user.is_superuser and request.user.userprofile.user_type != 'admin' %}
+<link rel="stylesheet" href="{% static 'css/admin/admin_modern.css' %}">
+{% endif %}
 {% endblock %}
 
 {% block content %}

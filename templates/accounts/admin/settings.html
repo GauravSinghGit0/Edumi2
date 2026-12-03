@@ -663,23 +663,29 @@ body.dark-mode .academic-subtable td {
         </form>
     </div>
 </div>
+{% endblock admin_content %}
 
+{% block admin_extra_js %}
 <script>
-function openSemesterModal() {
-    document.getElementById('semesterModal').style.display = 'flex';
-}
-function closeSemesterModal() {
-    document.getElementById('semesterModal').style.display = 'none';
-}
+window.openSemesterModal = function() {
+    var el = document.getElementById('semesterModal');
+    if (el) el.style.display = 'flex';
+};
+window.closeSemesterModal = function() {
+    var el = document.getElementById('semesterModal');
+    if (el) el.style.display = 'none';
+};
 
-function openDepartmentModal() {
-    document.getElementById('departmentModal').style.display = 'flex';
-}
-function closeDepartmentModal() {
-    document.getElementById('departmentModal').style.display = 'none';
-}
+window.openDepartmentModal = function() {
+    var el = document.getElementById('departmentModal');
+    if (el) el.style.display = 'flex';
+};
+window.closeDepartmentModal = function() {
+    var el = document.getElementById('departmentModal');
+    if (el) el.style.display = 'none';
+};
 
-function submitAddSemester(e) {
+window.submitAddSemester = function(e) {
     e.preventDefault();
     const form = document.getElementById('formAddSemester');
     const data = new FormData(form);
@@ -699,9 +705,9 @@ function submitAddSemester(e) {
         }
     })
     .catch(err => alert('Network error: ' + err));
-}
+};
 
-function confirmDeleteSemester(id, name) {
+window.confirmDeleteSemester = function(id, name) {
     EdumiConfirm.show({
         title: 'Delete Semester',
         description: `Are you sure you want to delete semester "${name}"?`,
@@ -727,9 +733,9 @@ function confirmDeleteSemester(id, name) {
             });
         }
     });
-}
+};
 
-function submitAddDepartment(e) {
+window.submitAddDepartment = function(e) {
     e.preventDefault();
     const form = document.getElementById('formAddDepartment');
     const data = new FormData(form);
@@ -749,9 +755,9 @@ function submitAddDepartment(e) {
         }
     })
     .catch(err => alert('Network error: ' + err));
-}
+};
 
-function confirmDeleteDepartment(id, name) {
+window.confirmDeleteDepartment = function(id, name) {
     EdumiConfirm.show({
         title: 'Delete Department',
         description: `Are you sure you want to remove the department "${name}"?`,
@@ -777,9 +783,9 @@ function confirmDeleteDepartment(id, name) {
             });
         }
     });
-}
+};
 
-function executeSmtpTest() {
+window.executeSmtpTest = function() {
     const input = document.getElementById('testEmailInput');
     const btn = document.getElementById('btnSendTestEmail');
     const resultBox = document.getElementById('smtpTestResult');
@@ -828,21 +834,6 @@ function executeSmtpTest() {
         resultBox.style.color = '#b91c1c';
         resultBox.innerHTML = `<strong>Network Error:</strong> ${err}`;
     });
-}
-
-function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
-            }
-        }
-    }
-    return cookieValue;
-}
+};
 </script>
-{% endblock %}
+{% endblock admin_extra_js %}

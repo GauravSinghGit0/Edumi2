@@ -53,6 +53,8 @@ def _generate_frames(streamer, camera, full_url, quality, camera_id):
 def mobile_mic(request, camera_id):
     """Dedicated page for using a mobile phone as a wireless microphone"""
     camera = get_object_or_404(Camera, id=camera_id)
+    if not camera.has_permission(request.user):
+        return redirect('teacher_camera_dashboard')
     return render(request, 'cameras/control_room/mobile_mic.html', {
         'camera': camera,
         'user': request.user
@@ -308,6 +310,14 @@ def start_camera_recording(request, camera_id):
 def stop_camera_recording(request, camera_id):
     """Stop recording and prepare for publishing"""
     camera = get_object_or_404(Camera, id=camera_id)
+    if not camera.has_permission(request.user):
+        return JsonResponse({'status': 'error', 'message': 'Permission denied.'}, status=403)
+
+    from ..models import CameraRecording
+    active_rec = CameraRecording.objects.filter(camera=camera, recording_status='recording').last()
+    if active_rec and active_rec.teacher_id != request.user.id and not is_admin(request.user):
+        return JsonResponse({'status': 'error', 'message': 'Permission denied: recording initiated by another instructor.'}, status=403)
+
     success, recording_id = recording_engine.stop_recording(camera.id, request.user.id)
 
     if success:

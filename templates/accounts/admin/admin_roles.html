@@ -11,7 +11,7 @@
     }
 
     .role-kpi-card {
-        background: var(--color-surface, #ffffff);
+        background: var(--color-bg-card, var(--color-surface, #ffffff));
         border: 1px solid var(--color-border, #e2e8f0);
         border-radius: var(--radius-lg, 0.75rem);
         padding: 1.25rem 1.5rem;
@@ -20,6 +20,20 @@
         align-items: center;
         gap: 1.25rem;
         transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    body.dark-mode .role-kpi-card {
+        background: rgba(30, 41, 59, 0.96);
+        border-color: rgba(148, 163, 184, 0.18);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.35);
+    }
+
+    body.dark-mode .role-kpi-label {
+        color: var(--color-text-muted, #94a3b8);
+    }
+
+    body.dark-mode .role-kpi-value {
+        color: var(--color-text-main, #f8fafc);
     }
 
     .role-kpi-card:hover {
@@ -454,9 +468,11 @@
         </form>
     </div>
 </div>
+{% endblock admin_content %}
 
+{% block admin_extra_js %}
 <script>
-    function openEditRoleModal(id, name, desc, mu, mc, ms, va, mset, mcam, ed) {
+    window.openEditRoleModal = function(id, name, desc, mu, mc, ms, va, mset, mcam, ed) {
         document.getElementById('modalRoleId').value = id;
         document.getElementById('modalRoleName').textContent = name;
         document.getElementById('flag_manage_users').checked = mu;
@@ -470,27 +486,27 @@
         modal.style.display = 'flex';
         modal.classList.add('active');
         document.body.style.overflow = 'hidden';
-    }
+    };
 
-    function closeEditRoleModal() {
+    window.closeEditRoleModal = function() {
         const modal = document.getElementById('editRoleModal');
         modal.classList.remove('active');
         modal.style.display = 'none';
         document.body.style.overflow = '';
-    }
+    };
 
-    function openCreateRoleModal() {
+    window.openCreateRoleModal = function() {
         const modal = document.getElementById('createRoleModal');
         modal.style.display = 'flex';
         modal.classList.add('active');
         document.body.style.overflow = 'hidden';
-    }
+    };
 
-    function closeCreateRoleModal() {
+    window.closeCreateRoleModal = function() {
         const modal = document.getElementById('createRoleModal');
         modal.classList.remove('active');
         modal.style.display = 'none';
         document.body.style.overflow = '';
-    }
+    };
 </script>
-{% endblock %}
+{% endblock admin_extra_js %}

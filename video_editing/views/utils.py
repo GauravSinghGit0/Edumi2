@@ -132,23 +132,3 @@ def extract_video_metadata(file_path):
         return metadata
     except Exception:
         return None
-
-
-def generate_thumbnail(video_path, output_path, timestamp=1.0):
-    """Generate thumbnail from video at specified timestamp"""
-    from cameras.ffmpeg_helpers import get_ffmpeg_binary
-    try:
-        ffmpeg_path = get_ffmpeg_binary()
-        cmd = [
-            ffmpeg_path,
-            '-y',
-            '-ss', str(timestamp),
-            '-i', video_path,
-            '-vframes', '1',
-            '-vf', 'scale=320:-1',
-            output_path
-        ]
-        result = subprocess.run(cmd, capture_output=True, timeout=30)
-        return result.returncode == 0
-    except Exception:
-        return False

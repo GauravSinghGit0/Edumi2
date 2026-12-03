@@ -239,26 +239,28 @@ DATABASE_DIR.mkdir(parents=True, exist_ok=True)
 
 _database_url = env('DATABASE_URL')
 
-def _is_db_reachable(db_url):
-    if not db_url:
+def _is_tcp_reachable(url, default_port, timeout=1.0, check_schemes=None):
+    """Return True if the TCP endpoint for a connection URL accepts connections."""
+    if not url:
         return False
     try:
         import urllib.parse
         import socket
-        parsed = urllib.parse.urlparse(db_url)
-        if parsed.scheme in ('postgres', 'postgresql'):
-            host = parsed.hostname or '127.0.0.1'
-            port = parsed.port or 5432
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            s.settimeout(1.0)
-            res = s.connect_ex((host, port))
-            s.close()
-            return res == 0
-        return True
+        parsed = urllib.parse.urlparse(url)
+        if check_schemes and parsed.scheme not in check_schemes:
+            return True
+        host = parsed.hostname or '127.0.0.1'
+        port = parsed.port or default_port
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        res = s.connect_ex((host, port))
+        s.close()
+        return res == 0
     except Exception:
         return False
 
-if _database_url and _is_db_reachable(_database_url):
+
+if _database_url and _is_tcp_reachable(_database_url, 5432, timeout=1.0, check_schemes=('postgres', 'postgresql')):
     try:
         import dj_database_url
         db_config = dj_database_url.config(
@@ -371,24 +373,7 @@ else:
 # CACHES
 
 
-def _is_redis_reachable(redis_url):
-    if not redis_url:
-        return False
-    try:
-        import urllib.parse
-        import socket
-        parsed = urllib.parse.urlparse(redis_url)
-        host = parsed.hostname or '127.0.0.1'
-        port = parsed.port or 6379
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(0.5)
-        res = s.connect_ex((host, port))
-        s.close()
-        return res == 0
-    except Exception:
-        return False
-
-if REDIS_URL and _is_redis_reachable(REDIS_URL) and not IS_TESTING:
+if REDIS_URL and _is_tcp_reachable(REDIS_URL, 6379, timeout=0.5) and not IS_TESTING:
     CACHES = {
         'default': {
             'BACKEND': 'django_redis.cache.RedisCache',

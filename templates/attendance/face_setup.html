@@ -5,7 +5,7 @@
 {% block page_title %}Face Registration{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/face_setup.css' %}?v={% now 'U' %}">
+<link rel="stylesheet" href="{% static 'css/modules/attendance/face_setup.css' %}?v={% now 'U' %}">
 {% endblock %}
 
 {% block content %}
@@ -28,8 +28,8 @@
 {% endblock %}
 
 {% block extra_js %}
-<!-- Vendor Face-API Script (Local with CDN Fallback) -->
-<script src="{% static 'vendor/face-api/face-api.min.js' %}"></script>
+<!-- Vendor Face-API Script (Local with CDN Fallback - Deferred) -->
+<script src="{% static 'vendor/face-api/face-api.min.js' %}" defer></script>
 <script>
     if (typeof faceapi === 'undefined') {
         var cdnScript = document.createElement('script');
@@ -54,7 +54,7 @@
 </script>
 
 <!-- Face Setup Modular Engine -->
-<script src="{% static 'js/face_setup.js' %}?v={% now 'U' %}"></script>
+<script src="{% static 'js/modules/attendance/face_setup.js' %}?v={% now 'U' %}" defer></script>
 <script>
     (function () {
         function initFaceSetup() {

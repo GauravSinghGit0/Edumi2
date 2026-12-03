@@ -4,7 +4,106 @@
 {% block page_title %}Courses & Curriculum Governance | EduMi Admin{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/admin_modern.css' %}">
+<style>
+    /* Course Filter Layout */
+    .course-filter-wrapper {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .course-filter-left {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+        align-items: center;
+        flex: 1;
+        min-width: 300px;
+    }
+
+    .course-search-wrapper {
+        position: relative;
+        min-width: 240px;
+        max-width: 320px;
+        flex: 1;
+    }
+
+    .course-search-wrapper i {
+        position: absolute;
+        left: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 16px;
+        height: 16px;
+        color: var(--color-text-muted);
+        pointer-events: none;
+    }
+
+    .course-search-wrapper input {
+        padding-left: 2.25rem !important;
+        width: 100%;
+    }
+
+    .filter-input {
+        height: 38px;
+        padding: 0.5rem 0.75rem;
+        border-radius: var(--radius-md, 0.5rem);
+        border: 1px solid var(--color-border, #cbd5e1);
+        background: var(--color-bg-app, #f8fafc);
+        color: var(--color-text-main, #0f172a);
+        font-size: 0.875rem;
+        outline: none;
+        transition: all 0.2s ease;
+    }
+
+    .filter-input:focus {
+        border-color: var(--color-primary, #8b5cf6);
+        box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+    }
+
+    .course-filter-right {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    @media (max-width: 1100px) {
+        .course-filter-wrapper {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .course-filter-left {
+            width: 100%;
+        }
+
+        .course-filter-right {
+            width: 100%;
+            justify-content: flex-end;
+        }
+
+        .course-search-wrapper {
+            max-width: 100%;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .course-filter-left {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .filter-input {
+            width: 100%;
+        }
+
+        .course-search-wrapper {
+            min-width: 100%;
+        }
+    }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -68,23 +167,23 @@
 
     <!-- Filter Bar & View Switcher -->
     <div class="admin-card" style="padding: 1rem 1.25rem; margin-bottom: 1.25rem;">
-        <form method="GET" action="" id="courseFilterForm" style="display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; align-items: center;">
-            <div style="display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; flex: 1;">
+        <form method="GET" action="" id="courseFilterForm" class="course-filter-wrapper">
+            <div class="course-filter-left">
                 <!-- Search Input -->
-                <div style="position: relative; min-width: 240px; max-width: 320px; flex: 1;">
-                    <i data-lucide="search" style="position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted);"></i>
-                    <input type="text" name="q" value="{{ search_query }}" placeholder="Search course title, code, teacher..." class="filter-input" style="padding-left: 2.25rem; width: 100%;" onchange="document.getElementById('courseFilterForm').submit()">
+                <div class="course-search-wrapper">
+                    <i data-lucide="search"></i>
+                    <input type="text" name="q" value="{{ search_query }}" placeholder="Search course title, code, teacher..." class="filter-input" onchange="document.getElementById('courseFilterForm').submit()">
                 </div>
 
                 <!-- Status Filter -->
-                <select name="status" class="filter-input" onchange="document.getElementById('courseFilterForm').submit()" style="min-width: 130px;">
+                <select name="status" class="filter-input" onchange="document.getElementById('courseFilterForm').submit()" style="min-width: 130px; max-width: 160px;">
                     <option value="all" {% if status_filter == 'all' or not status_filter %}selected{% endif %}>All Statuses</option>
                     <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
                     <option value="archived" {% if status_filter == 'archived' %}selected{% endif %}>Archived Only</option>
                 </select>
 
                 <!-- Teacher Filter -->
-                <select name="teacher" class="filter-input" onchange="document.getElementById('courseFilterForm').submit()" style="min-width: 160px;">
+                <select name="teacher" class="filter-input" onchange="document.getElementById('courseFilterForm').submit()" style="min-width: 160px; max-width: 200px;">
                     <option value="all">All Instructors</option>
                     {% for t in teachers %}
                     <option value="{{ t.id }}" {% if teacher_filter == t.id|stringformat:"s" or teacher_filter == t.username %}selected{% endif %}>
@@ -95,7 +194,7 @@
 
                 <!-- Department Filter -->
                 {% if departments %}
-                <select name="dept" class="filter-input" onchange="document.getElementById('courseFilterForm').submit()" style="min-width: 150px;">
+                <select name="dept" class="filter-input" onchange="document.getElementById('courseFilterForm').submit()" style="min-width: 150px; max-width: 180px;">
                     <option value="all">All Departments</option>
                     {% for dept in departments %}
                     <option value="{{ dept }}" {% if dept_filter == dept %}selected{% endif %}>{{ dept }}</option>
@@ -104,14 +203,14 @@
                 {% endif %}
 
                 {% if search_query or status_filter != 'all' or teacher_filter != 'all' or dept_filter != 'all' %}
-                <a href="{% url 'admin_all_classrooms' %}" class="btn-action-sm btn-action-secondary" style="height: 38px;">
+                <a href="{% url 'admin_all_classrooms' %}" class="btn-action-sm btn-action-secondary" style="height: 38px; white-space: nowrap;">
                     <i data-lucide="x"></i> Clear
                 </a>
                 {% endif %}
             </div>
 
             <!-- View Switcher (Cards vs Table) -->
-            <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div class="course-filter-right">
                 <div class="view-toggle-group">
                     <button type="button" id="btnViewCards" class="view-toggle-btn active" onclick="switchView('cards')">
                         <i data-lucide="layout-grid" style="width: 15px; height: 15px;"></i> Cards

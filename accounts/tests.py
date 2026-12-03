@@ -806,13 +806,18 @@ class ExecutiveDashboardTests(TestCase):
 
     def test_needs_attention_all_systems_normal(self):
         # With zero pending enrollments and zero offline cameras (no cameras created)
-        from accounts.admin_services import compute_raw_admin_dashboard_stats
-        stats = compute_raw_admin_dashboard_stats()
-        # Verify needs_attention_items is empty
-        self.assertEqual(len(stats['needs_attention_items']), 0)
-        resp = self.client.get('/admin/dashboard/')
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'All systems normal')
+        from unittest.mock import patch
+        from django.core.cache import cache
+        cache.clear()
+        with patch('accounts.services.check_port_open', return_value=True), \
+             patch('common.system_health.check_livekit', return_value={'status': 'operational'}):
+            from accounts.admin_services import compute_raw_admin_dashboard_stats
+            stats = compute_raw_admin_dashboard_stats()
+            # Verify needs_attention_items is empty
+            self.assertEqual(len(stats['needs_attention_items']), 0)
+            resp = self.client.get('/admin/dashboard/')
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, 'All systems normal')
 
     def test_next_scheduled_session_when_no_live_meetings(self):
         # No live meetings, create upcoming scheduled session
