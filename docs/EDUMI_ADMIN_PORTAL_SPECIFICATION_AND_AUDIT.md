@@ -217,13 +217,17 @@ erDiagram
 
 * **Management Command**: `python manage.py seed_demo_data --clean-test-users`
   * Populates 3 admins, 8 teachers, 60 students, 10 courses, 30 sessions, verified attendance, evaluated submissions, and 45 audit records with realistic Indian names.
-* **Comprehensive Test Suite**:
-  * `accounts.tests.CommandPaletteTests` (4 tests passing)
-  * `accounts.tests.GranularAdminRBACTests` (7 tests passing)
-  * `accounts.tests.ApprovalsAndAnnouncementsTests` (8 tests passing)
-  * `accounts.tests.ReportsAndAnalyticsTests` (6 tests passing)
-  * `accounts.tests.SettingsAndGovernanceTests` (6 tests passing)
+* **Comprehensive Admin Portal Test Suite (`accounts/tests.py`)**:
+  * `accounts.tests.AdminPortalBugFixesTests` (10 tests passing)
+  * `accounts.tests.ExecutiveDashboardTests` (6 tests passing)
   * `accounts.tests.UserDirectoryUpgradeTests` (7 tests passing)
-  * `accounts.tests.SystemHealthTests` (4 tests passing)
-  * `accounts.tests.AdminPortalBugFixesTests` (5 tests passing)
-  * **Result**: **47/47 Admin Portal Tests Passed (100% OK, 0 failures, 0 errors)**.
+  * `accounts.tests.BulkUserImporterTests` (5 tests passing)
+  * `accounts.tests.CoursesAndLiveSessionsUpgradeTests` (6 tests passing)
+  * `accounts.tests.MediaLibraryAndCamerasTests` (9 tests passing)
+  * `accounts.tests.SystemHealthTests` (7 tests passing)
+  * `accounts.tests.ReportsAndAnalyticsTests` (4 tests passing)
+  * `accounts.tests.SettingsAndGovernanceTests` (5 tests passing)
+  * `accounts.tests.ApprovalsAndAnnouncementsTests` (11 tests passing)
+  * `accounts.tests.GranularAdminRBACTests` (7 tests passing)
+  * `accounts.tests.CommandPaletteTests` (4 tests passing)
+  * **Admin Portal Result**: **81/81 Admin Portal Tests Passed** (out of **103/103** tests in `accounts`, plus **20** admin/audit/security tests in `common` and **205/205** total tests passing across the entire EduMi2 test suite; 0 failures, 0 errors).

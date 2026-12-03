@@ -4,7 +4,7 @@
 > **Target Audience:** Viva Board Examiners, System Architects, Lead Engineers, and New Developers onboarding onto the EduMi codebase.  
 > **Course Alignment:** SIV864 / CSM 011 — Special Module on Multimedia Processing & Communication (DEI & IIT Delhi).  
 > **Core Repositories:** `Edumi2` (Production Platform) & `EDUMI_FULL_COMPRESSION_PACKAGE` (Compression Research Lab).  
-> **System Status:** Production Ready | 100% Test Suite Passing | Commercial-Grade Hardened.
+> **System Status:** Production Ready | 205/205 Tests Passing | Commercial-Grade Hardened.
 
 ---
 
@@ -836,16 +836,15 @@ The browser subagent could not connect to Chrome because remote debugging (`--re
 2. Dynamic element rebuilds in `renderClipBlocks()` compare state cache keys (`_lastClipRenderKey`). If clip parameters have not changed, DOM manipulation is bypassed.
 3. Video and audio preview elements are explicitly paused, src-cleared, and removed from the DOM when clips are deleted.
 
-#### Q76: How do you verify that all 20 video editing test cases pass?
+#### Q76: How do you verify that all 20 video editing tests and the full 205-test suite pass?
 **Model Answer:**  
 We execute Django's automated test runner:
 ```bash
 python manage.py test video_editing
+# Or run the complete 205-test platform suite:
+python manage.py test --verbosity=1
 ```
-This suite initializes an isolated test database, tests upload validation, project creation, proxy generation, timeline compilation, chunked uploads, and permission authorization, consistently reporting:
-```
-Ran 20 tests in 57.153s - OK
-```
+The `video_editing` suite validates `timeline_compiler.py` (`drawtext`, detached audio), export threading, stale `processing` reconciliation, audio normalization, project cleanup, export task lifecycle, and download/publish authorization across 20 tests, while the full platform suite passes all **205 tests (`Ran 205 tests in 809.334s - OK`)**.
 
 #### Q77: What is the "Paginate First, Enrich Second" pattern in the User Directory, and why was it necessary?
 **Model Answer:**  
