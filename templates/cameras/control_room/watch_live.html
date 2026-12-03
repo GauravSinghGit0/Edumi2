@@ -535,20 +535,27 @@
             }
         }
 
-        const feedUrl = `/cameras/${window.cameraId}/feed/?q=high`;
+        const feedUrl = `/cameras/${window.cameraId}/feed/?q=auto`;
 
         const img = document.getElementById('mainFeed');
         if (img) {
+            delete img.dataset.mjpegStopped;
+            delete img.dataset.mjpegPaused;
             img.src = feedUrl + '&t=' + new Date().getTime();
 
             let retryCount = 0;
             const maxRetries = 10;
 
             img.onerror = function() {
+                if (document.hidden || img.dataset.mjpegPaused === '1' || img.dataset.mjpegStopped === '1') {
+                    return;
+                }
                 retryCount++;
                 if (retryCount <= maxRetries) {
-                    setTimeout(() => {
-                        this.src = feedUrl + '&t=' + new Date().getTime();
+                    img._mjpegRetryTimer = setTimeout(() => {
+                        if (!document.hidden && img.dataset.mjpegPaused !== '1' && img.dataset.mjpegStopped !== '1') {
+                            this.src = feedUrl + '&t=' + new Date().getTime();
+                        }
                     }, 3000);
                 }
             };

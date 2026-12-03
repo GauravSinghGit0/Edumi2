@@ -79,3 +79,41 @@ class RecordingEngineTests(BaseTestCase):
         )
         self.assertFalse(is_rec)
         self.assertIsNone(start_time)
+
+
+class CameraStreamerOptimizationTests(BaseTestCase):
+    """Test CameraStreamer JPEG frame caching, deduplication, and viewer refcounting."""
+
+    def test_adaptive_frame_caches_per_sequence(self):
+        from unittest.mock import patch
+        from streaming_service.camera_api.views.streamer import CameraStreamer
+
+        streamer = CameraStreamer(camera_id=999, rtsp_url='')
+        seq1, frame1 = streamer.get_adaptive_frame_with_seq('high')
+        self.assertIsNotNone(frame1)
+
+        # Same sequence + same quality must return cached bytes without calling cv2.imencode
+        with patch('streaming_service.camera_api.views.streamer.cv2.imencode') as mock_encode:
+            seq2, frame2 = streamer.get_adaptive_frame_with_seq('high')
+            self.assertEqual(seq1, seq2)
+            self.assertEqual(frame1, frame2)
+            mock_encode.assert_not_called()
+
+        # Passing matching last_seq deduplicates unchanged frames
+        seq3, frame3 = streamer.get_adaptive_frame_with_seq('high', last_seq=seq1)
+        self.assertEqual(seq3, seq1)
+        self.assertIsNone(frame3)
+
+    def test_viewer_refcount_bounds(self):
+        from streaming_service.camera_api.views.streamer import CameraStreamer
+
+        streamer = CameraStreamer(camera_id=998, rtsp_url='')
+        self.assertEqual(streamer._active_viewers, 0)
+        streamer.acquire_viewer()
+        streamer.acquire_viewer()
+        self.assertEqual(streamer._active_viewers, 2)
+        streamer.release_viewer()
+        self.assertEqual(streamer._active_viewers, 1)
+        streamer.release_viewer()
+        streamer.release_viewer()  # extra release should clamp at 0
+        self.assertEqual(streamer._active_viewers, 0)

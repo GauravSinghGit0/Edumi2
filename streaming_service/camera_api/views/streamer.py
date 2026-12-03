@@ -25,6 +25,16 @@ RTSP_OPEN_TIMEOUT = 2500
 RTSP_READ_TIMEOUT = 2500
 RTSP_RECONNECT_DELAY = 2
 RTSP_MAX_RECONNECT = 10
+IDLE_STREAM_TIMEOUT_SECONDS = 15
+
+ADAPTIVE_QUALITY_CONFIGS = {
+    '4k':   {'res': (3840, 2160), 'quality': 82},
+    '2k':   {'res': (2560, 1440), 'quality': 82},
+    'high': {'res': (1920, 1080), 'quality': 80},
+    'auto': {'res': (1280, 720),  'quality': 78},
+    'med':  {'res': (1280, 720),  'quality': 75},
+    'low':  {'res': (640, 360),   'quality': 60},
+}
 
 
 class CameraStreamer:
@@ -45,12 +55,33 @@ class CameraStreamer:
         self.zoom_level = 1.0
         self.zoom_center_x = 0.5
         self.zoom_center_y = 0.5
+        self.frame_seq = 0
+        self._cached_jpegs = {}
+        self._active_viewers = 0
+        self._viewer_lock = threading.Lock()
+        self._last_viewer_time = time.time()
 
         # Pre-populate frame with placeholder immediately so get_frame() is never None
         placeholder = self._generate_placeholder()
-        self.last_frame = placeholder.copy()
-        ret_j, jpeg = cv2.imencode('.jpg', placeholder, [cv2.IMWRITE_JPEG_QUALITY, 80])
+        self.last_frame = placeholder
+        ret_j, jpeg = cv2.imencode('.jpg', placeholder, [cv2.IMWRITE_JPEG_QUALITY, 75])
         self.frame: Optional[bytes] = jpeg.tobytes() if ret_j else None
+        if self.frame is not None:
+            self._cached_jpegs['med'] = (0, self.frame)
+
+    def acquire_viewer(self):
+        """Register an active MJPEG viewer so the capture thread stays alive."""
+        with self._viewer_lock:
+            self._active_viewers += 1
+            self._last_viewer_time = time.time()
+        self.last_access = time.time()
+
+    def release_viewer(self):
+        """Unregister an active MJPEG viewer on disconnect."""
+        with self._viewer_lock:
+            if self._active_viewers > 0:
+                self._active_viewers -= 1
+            self._last_viewer_time = time.time()
 
     def set_zoom(self, level, x=None, y=None):
         """Update digital zoom level (1.0–5.0) and optional center point."""
@@ -60,6 +91,8 @@ class CameraStreamer:
                 self.zoom_center_x = max(0.0, min(1.0, float(x)))
             if y is not None:
                 self.zoom_center_y = max(0.0, min(1.0, float(y)))
+            with self.lock:
+                self._cached_jpegs.clear()
             return True
         except Exception:
             return False
@@ -224,41 +257,51 @@ class CameraStreamer:
         return frame
     
     def _update(self):
-        """Background capture loop — reads frames, applies zoom, encodes JPEG."""
-        while self.running:
-            if time.time() - self.last_access > 300:  # 5 minutes idle timeout
-                break
-            if self.cap is None:
-                # Try to connect, but if not available, keep showing placeholder
-                self.connection_attempts += 1
-                self.cap = self._connect_camera()
+        """Background capture loop — reads frames, applies zoom, invalidates JPEG cache."""
+        try:
+            while self.running:
+                with self._viewer_lock:
+                    has_viewers = self._active_viewers > 0
+                    idle_anchor = max(self.last_access, self._last_viewer_time)
+                if not has_viewers and (time.time() - idle_anchor > IDLE_STREAM_TIMEOUT_SECONDS):
+                    logger.info(f"Camera {self.camera_id}: stopping idle RTSP streamer after {IDLE_STREAM_TIMEOUT_SECONDS}s with 0 viewers")
+                    break
+
                 if self.cap is None:
-                    # Update placeholder time so client sees timestamp ticking
-                    placeholder = self._generate_placeholder()
-                    self.last_frame_time = time.time()
-                    with self.lock:
-                        self.last_frame = placeholder.copy()
-                        med = cv2.resize(placeholder, (1280, 720), interpolation=cv2.INTER_LINEAR)
-                        ret_j, jpeg = cv2.imencode('.jpg', med, [cv2.IMWRITE_JPEG_QUALITY, 80])
-                        if ret_j:
-                            self.frame = jpeg.tobytes()
-                    time.sleep(RTSP_RECONNECT_DELAY)
-                    continue
-            try:
-                ret, frame = self.cap.read()
-                if ret and frame is not None and frame.size > 0:
-                    self.connection_attempts = 0
-                    self.last_frame_time = time.time()
-                    frame = self._apply_zoom(frame)
-                    with self.lock:
-                        self.last_frame = frame.copy()
-                        med = cv2.resize(frame, (1280, 720), interpolation=cv2.INTER_LINEAR)
-                        ret_j, jpeg = cv2.imencode('.jpg', med, [cv2.IMWRITE_JPEG_QUALITY, 80])
-                        if ret_j:
-                            self.frame = jpeg.tobytes()
-                    # Sleep slightly to prevent 100% CPU lock while streaming at ~30 FPS
-                    time.sleep(0.01)
-                else:
+                    # Try to connect, but if not available, keep showing placeholder
+                    self.connection_attempts += 1
+                    self.cap = self._connect_camera()
+                    if self.cap is None:
+                        placeholder = self._generate_placeholder()
+                        self.last_frame_time = time.time()
+                        with self.lock:
+                            self.last_frame = placeholder
+                            self.frame_seq += 1
+                            self._cached_jpegs.clear()
+                        time.sleep(RTSP_RECONNECT_DELAY)
+                        continue
+                try:
+                    ret, frame = self.cap.read()
+                    if ret and frame is not None and frame.size > 0:
+                        self.connection_attempts = 0
+                        self.last_frame_time = time.time()
+                        frame = self._apply_zoom(frame)
+                        with self.lock:
+                            self.last_frame = frame
+                            self.frame_seq += 1
+                            self._cached_jpegs.clear()
+                        # Yield slightly to avoid tight-loop CPU spin while matching camera FPS
+                        time.sleep(0.02)
+                    else:
+                        if self.cap:
+                            try:
+                                self.cap.release()
+                            except Exception:
+                                pass
+                        self.cap = None
+                        time.sleep(RTSP_RECONNECT_DELAY)
+                except Exception as e:
+                    logger.error(f"Camera {self.camera_id} read error: {e}")
                     if self.cap:
                         try:
                             self.cap.release()
@@ -266,45 +309,39 @@ class CameraStreamer:
                             pass
                     self.cap = None
                     time.sleep(RTSP_RECONNECT_DELAY)
-            except Exception as e:
-                logger.error(f"Camera {self.camera_id} read error: {e}")
-                if self.cap:
-                    try:
-                        self.cap.release()
-                    except Exception:
-                        pass
+        finally:
+            self.running = False
+            if self.cap:
+                try:
+                    self.cap.release()
+                except Exception:
+                    pass
                 self.cap = None
-                time.sleep(RTSP_RECONNECT_DELAY)
-
-        if self.cap:
-            try:
-                self.cap.release()
-            except Exception:
-                pass
-            self.cap = None
 
     def get_frame(self):
-        self.last_access = time.time()
-        with self.lock:
-            return self.frame
+        return self.get_adaptive_frame('med')
 
-    def get_adaptive_frame(self, quality_level='med'):
-        """Return frame encoded at requested quality level (4k/2k/high/med/low)."""
+    def get_adaptive_frame_with_seq(self, quality_level='med', last_seq=None):
+        """Return (frame_seq, jpeg_bytes) using per-frame cached encoding per quality tier.
+
+        If last_seq matches the current frame_seq, returns (frame_seq, None) so callers
+        do not re-encode or re-transmit duplicate frames.
+        """
         self.last_access = time.time()
+        cfg = ADAPTIVE_QUALITY_CONFIGS.get(quality_level, ADAPTIVE_QUALITY_CONFIGS['med'])
+        cache_key = quality_level if quality_level in ADAPTIVE_QUALITY_CONFIGS else 'med'
+
         with self.lock:
+            seq = self.frame_seq
+            if last_seq is not None and seq == last_seq:
+                return seq, None
+            cached = self._cached_jpegs.get(cache_key)
+            if cached and cached[0] == seq:
+                return seq, cached[1]
             if self.last_frame is None:
-                return self.frame
-            frame = self.last_frame.copy()
+                return seq, self.frame
+            frame = self.last_frame
 
-        configs = {
-            '4k':   {'res': (3840, 2160), 'quality': 90},
-            '2k':   {'res': (2560, 1440), 'quality': 90},
-            'high': {'res': (1920, 1080), 'quality': 90},
-            'auto': {'res': (1920, 1080), 'quality': 85},
-            'med':  {'res': (1280, 720),  'quality': 80},
-            'low':  {'res': (640, 360),   'quality': 60},
-        }
-        cfg = configs.get(quality_level, configs['med'])
         try:
             h, w = frame.shape[:2]
             target_w, target_h = cfg['res']
@@ -317,9 +354,22 @@ class CameraStreamer:
                 else:
                     frame = cv2.resize(frame, (target_w, target_h), interpolation=cv2.INTER_LINEAR)
             ret, jpeg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, cfg['quality']])
-            return jpeg.tobytes() if ret else self.frame
+            if not ret:
+                return seq, self.frame
+            jpeg_bytes = jpeg.tobytes()
+            with self.lock:
+                if self.frame_seq == seq:
+                    self._cached_jpegs[cache_key] = (seq, jpeg_bytes)
+                    if cache_key == 'med':
+                        self.frame = jpeg_bytes
+            return seq, jpeg_bytes
         except Exception:
-            return self.frame
+            return seq, self.frame
+
+    def get_adaptive_frame(self, quality_level='med'):
+        """Return frame encoded at requested quality level (4k/2k/high/auto/med/low)."""
+        _, jpeg_bytes = self.get_adaptive_frame_with_seq(quality_level)
+        return jpeg_bytes
 
 
 class CameraManager:

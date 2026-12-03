@@ -99,52 +99,61 @@ def test_camera(request, camera_id):
 
 # ── private helpers ───────────────────────────────────────────────────────────
 
-async def _generate_frames_async(streamer, quality, camera_id):
-    """Yield MJPEG multipart chunks asynchronously over ASGI without threadpool buffering."""
-    throttles = {'4k': 0.033, '2k': 0.033, 'high': 0.033, 'auto': 0.033, 'med': 0.04, 'low': 0.06}
-    delay = throttles.get(quality, 0.04)
-    frame_count = 0
+STREAM_THROTTLES = {'4k': 0.05, '2k': 0.05, 'high': 0.05, 'auto': 0.05, 'med': 0.05, 'low': 0.10}
 
+
+def _format_mjpeg_chunk(frame: bytes) -> bytes:
+    return (
+        b'--frame\r\n'
+        b'Content-Type: image/jpeg\r\n'
+        b'Content-Length: ' + str(len(frame)).encode('ascii') + b'\r\n\r\n'
+        + frame + b'\r\n'
+    )
+
+
+async def _generate_frames_async(streamer, quality, camera_id):
+    """Yield MJPEG multipart chunks asynchronously over ASGI without duplicate re-encoding."""
+    delay = STREAM_THROTTLES.get(quality, 0.05)
+    frame_count = 0
+    last_seq = None
+
+    streamer.acquire_viewer()
     try:
         while True:
-            frame = streamer.get_adaptive_frame(quality) or streamer.get_frame()
+            seq, frame = streamer.get_adaptive_frame_with_seq(quality, last_seq=last_seq)
             if frame:
+                last_seq = seq
                 frame_count += 1
-                header = (
-                    b'--frame\r\n'
-                    b'Content-Type: image/jpeg\r\n'
-                    b'Content-Length: ' + str(len(frame)).encode('ascii') + b'\r\n\r\n'
-                )
-                yield header + frame + b'\r\n'
+                yield _format_mjpeg_chunk(frame)
             await asyncio.sleep(delay)
     except (asyncio.CancelledError, GeneratorExit):
         logger.info(f"Client disconnected from camera {camera_id} after {frame_count} frames")
     except Exception as e:
         logger.error(f"Streaming error camera {camera_id}: {e}")
+    finally:
+        streamer.release_viewer()
 
 
 def _generate_frames(streamer, camera, full_url, quality, camera_id):
-    """Yield MJPEG boundary frames; dispatches initial frame immediately without blocking."""
-    throttles = {'4k': 0.033, '2k': 0.033, 'high': 0.033, 'auto': 0.033, 'med': 0.04, 'low': 0.06}
-    delay = throttles.get(quality, 0.04)
-
+    """Yield MJPEG boundary frames; tracks active viewers and skips duplicate frames."""
+    delay = STREAM_THROTTLES.get(quality, 0.05)
     frame_count = 0
-    try:
-        # Send immediate initial frame (<1ms) to dispatch HTTP 200 headers to client without blocking
-        initial_frame = streamer.get_adaptive_frame(quality) or streamer.get_frame()
-        if initial_frame:
-            frame_count += 1
-            yield b'--frame\r\nContent-Type: image/jpeg\r\n\r\n' + initial_frame + b'\r\n'
+    last_seq = None
 
+    streamer.acquire_viewer()
+    try:
         while True:
-            frame = streamer.get_adaptive_frame(quality)
+            seq, frame = streamer.get_adaptive_frame_with_seq(quality, last_seq=last_seq)
             if frame:
+                last_seq = seq
                 frame_count += 1
-                yield b'--frame\r\nContent-Type: image/jpeg\r\n\r\n' + frame + b'\r\n'
+                yield _format_mjpeg_chunk(frame)
                 time.sleep(delay)
             else:
-                time.sleep(0.04)
+                time.sleep(0.03)
     except GeneratorExit:
         logger.info(f"Client disconnected from camera {camera_id} after {frame_count} frames")
     except Exception as e:
         logger.error(f"Streaming error camera {camera_id}: {e}")
+    finally:
+        streamer.release_viewer()

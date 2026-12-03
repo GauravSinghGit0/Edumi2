@@ -748,10 +748,21 @@
             
             const mainFeed = document.getElementById('mainFeed');
             const baseUrl = `/cameras/${window.cameraId}/feed/`;
+            delete mainFeed.dataset.mjpegStopped;
+            delete mainFeed.dataset.mjpegPaused;
+            if (mainFeed._mjpegRetryTimer) {
+                clearTimeout(mainFeed._mjpegRetryTimer);
+                mainFeed._mjpegRetryTimer = null;
+            }
             mainFeed.onerror = function() {
+                if (document.hidden || mainFeed.dataset.mjpegPaused === '1' || mainFeed.dataset.mjpegStopped === '1') {
+                    return;
+                }
                 console.warn('Live feed interrupted, retrying in 2 seconds...');
-                setTimeout(() => {
-                    if (mainFeed) mainFeed.src = `${baseUrl}?q=${qParam}&t=${Date.now()}`;
+                mainFeed._mjpegRetryTimer = setTimeout(() => {
+                    if (mainFeed && !document.hidden && mainFeed.dataset.mjpegPaused !== '1' && mainFeed.dataset.mjpegStopped !== '1') {
+                        mainFeed.src = `${baseUrl}?q=${qParam}&t=${Date.now()}`;
+                    }
                 }, 2000);
             };
             mainFeed.src = `${baseUrl}?q=${qParam}&t=${new Date().getTime()}`;

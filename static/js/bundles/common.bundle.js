@@ -170,6 +170,54 @@
         });
     }
 
+    function pauseMjpegStreams(isUnload) {
+        try {
+            document.querySelectorAll('img[src*="/feed/"]').forEach(img => {
+                if (img._mjpegRetryTimer) {
+                    clearTimeout(img._mjpegRetryTimer);
+                    img._mjpegRetryTimer = null;
+                }
+                if (isUnload) {
+                    img.dataset.mjpegStopped = '1';
+                    delete img.dataset.mjpegPaused;
+                    delete img.dataset.mjpegResumeSrc;
+                    img.onerror = null;
+                } else {
+                    const currentSrc = img.getAttribute('src');
+                    if (currentSrc) {
+                        img.dataset.mjpegResumeSrc = currentSrc;
+                        img.dataset.mjpegPaused = '1';
+                        img._savedOnerror = img.onerror;
+                        img.onerror = null;
+                    }
+                }
+                img.removeAttribute('src');
+            });
+        } catch (_) {}
+    }
+
+    function resumeMjpegStreams() {
+        try {
+            document.querySelectorAll('img[data-mjpeg-paused="1"]').forEach(img => {
+                if (!document.body.contains(img)) return;
+                const savedSrc = img.dataset.mjpegResumeSrc || '';
+                delete img.dataset.mjpegPaused;
+                delete img.dataset.mjpegResumeSrc;
+                delete img.dataset.mjpegStopped;
+                if (img._savedOnerror) {
+                    img.onerror = img._savedOnerror;
+                    delete img._savedOnerror;
+                }
+                if (savedSrc) {
+                    const cleanBase = savedSrc
+                        .replace(/([?&])t=\d+(&|$)/, (_, p1, p2) => (p2 ? p1 : ''))
+                        .replace(/[?&]$/, '');
+                    img.src = cleanBase + (cleanBase.includes('?') ? '&' : '?') + 't=' + Date.now();
+                }
+            });
+        } catch (_) {}
+    }
+
     function globalTurboReset() {
         document.body.style.overflow = '';
         document.body.classList.remove('modal-open');
@@ -637,6 +685,19 @@
     document.addEventListener('turbo:load', initializeApp);
     document.addEventListener('turbo:before-visit', globalTurboReset);
     document.addEventListener('turbo:before-cache', globalTurboReset);
+    if (!window._edumiMjpegLifecycleBound) {
+        window._edumiMjpegLifecycleBound = true;
+        document.addEventListener('turbo:before-visit', () => pauseMjpegStreams(true));
+        document.addEventListener('turbo:before-cache', () => pauseMjpegStreams(true));
+        window.addEventListener('pagehide', () => pauseMjpegStreams(true));
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                pauseMjpegStreams(false);
+            } else {
+                resumeMjpegStreams();
+            }
+        });
+    }
 
     window.EdumiCore = {
         getCookie,
