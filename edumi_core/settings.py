@@ -620,6 +620,10 @@ LOGGING = {
             'level': 'WARNING',
             'propagate': False,
         },
+        'django.security.DisallowedHost': {
+            'handlers': ['null'],
+            'propagate': False,
+        },
         'performance': {
             'handlers': ['console', 'performance_file'],
             'level': 'INFO',

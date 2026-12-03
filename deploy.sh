@@ -642,7 +642,7 @@ if [ "$IS_ROOT" = true ]; then
     fi
     sed -i 's/worker_connections [0-9]*/worker_connections 4096/' /etc/nginx/nginx.conf 2>/dev/null || true
 
-    NGINX_SERVER_NAMES="${DOMAIN} www.${DOMAIN} ${LAN_IP}"
+    NGINX_SERVER_NAMES="${DOMAIN} www.${DOMAIN} ${LAN_IP} localhost 127.0.0.1"
     if [ -n "$PUBLIC_IP" ]; then
         NGINX_SERVER_NAMES="${NGINX_SERVER_NAMES} ${PUBLIC_IP}"
     fi
@@ -657,15 +657,30 @@ upstream edumi_backend {
     server 127.0.0.1:8007 max_fails=3 fail_timeout=10s;
 }
 
+# Drop unknown/forged Host header probes silently before reaching Django
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+
+server {
+    listen 443 ssl http2 default_server;
+    server_name _;
+    ssl_certificate ${APP_DIR}/certs/edumi.crt;
+    ssl_certificate_key ${APP_DIR}/certs/edumi.key;
+    return 444;
+}
+
 server {
     listen 80;
-    server_name ${NGINX_SERVER_NAMES} _;
+    server_name ${NGINX_SERVER_NAMES};
     return 301 https://\$host\$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name ${NGINX_SERVER_NAMES} _;
+    server_name ${NGINX_SERVER_NAMES};
 
     ssl_certificate ${APP_DIR}/certs/edumi.crt;
     ssl_certificate_key ${APP_DIR}/certs/edumi.key;
