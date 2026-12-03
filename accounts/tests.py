@@ -2057,6 +2057,13 @@ class ReportsAndAnalyticsTests(TestCase):
             self.assertEqual(resp.status_code, 200)
             self.assertIn('page_obj', resp.context)
             self.assertIn('metrics', resp.context)
+            html = resp.content.decode('utf-8')
+            self.assertNotIn('{{', html)
+            self.assertNotIn('}}', html)
+            if tab == 'engagement':
+                self.assertIn('CS201', html)
+                self.assertIn('85.0%', html)
+                self.assertIn('80.0%', html)
 
     def test_csv_exports_and_audit_logging(self):
         from common.models import AdminAuditTrail

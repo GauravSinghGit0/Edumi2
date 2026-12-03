@@ -95,8 +95,7 @@
                             </h4>
                             <div class="course-teacher-sub" style="display: flex; align-items: center; gap: 8px;">
                                 {% if classroom.teacher %}
-                                <span>Prof. {{ classroom.teacher.get_full_name|default:classroom.teacher.username
-                                    }}</span>
+                                <span>Prof. {{ classroom.teacher.get_full_name|default:classroom.teacher.username }}</span>
                                 {% endif %}
                             </div>
                         </div>
@@ -142,8 +141,7 @@
                         <span class="notice-tag-badge tag-live"><span class="pulse-dot-red"></span> LIVE NOW</span>
                         {% elif notice.notice_type == 'assignment' %}
                         <span class="notice-tag-badge tag-assignment"><i data-lucide="clock"
-                                style="width:11px; height:11px; vertical-align:-1px; margin-right:3px;"></i> {{
-                            notice.status_label }}</span>
+                                style="width:11px; height:11px; vertical-align:-1px; margin-right:3px;"></i> {{ notice.status_label }}</span>
                         {% else %}
                         <span class="notice-tag-badge tag-lecture"><i data-lucide="calendar"
                                 style="width:11px; height:11px; vertical-align:-1px; margin-right:3px;"></i>

@@ -18,8 +18,7 @@
                         <i data-lucide="shield-check" style="width: 14px; height: 14px;"></i> FACULTY COMMAND HUB
                     </span>
                     <span class="dept-badge-pill">
-                        <i data-lucide="building" style="width: 13px; height: 13px;"></i> {{
-                        department|default:"Academic Faculty" }}
+                        <i data-lucide="building" style="width: 13px; height: 13px;"></i> {{ department|default:"Academic Faculty" }}
                     </span>
                     {% if live_meetings > 0 %}
                     <span class="role-badge-pill"
@@ -29,8 +28,7 @@
                     {% endif %}
                 </div>
                 <h1>Prof. {{ user.get_full_name|default:user.username }}</h1>
-                <p>{{ hero_subtitle|default:"Welcome to your academic control center. Manage virtual lecture rooms,
-                    students, and live interactive video sessions." }}</p>
+                <p>{{ hero_subtitle|default:"Welcome to your academic control center. Manage virtual lecture rooms, students, and live interactive video sessions." }}</p>
             </div>
 
             <div class="hero-actions-group">
@@ -257,8 +255,7 @@
                                 <div
                                     style="font-size: 0.775rem; color: var(--color-text-muted); display: flex; align-items: center; gap: 0.5rem; margin-top: 0.15rem;">
                                     <span><i data-lucide="users"
-                                            style="width: 12px; height: 12px; vertical-align: middle;"></i> {{
-                                        c.approved_count|default:"0" }} enrolled</span>
+                                            style="width: 12px; height: 12px; vertical-align: middle;"></i> {{ c.approved_count|default:"0" }} enrolled</span>
                                     <span>&bull;</span>
                                     <span>Created {{ c.created_at|date:"M d, Y" }}</span>
                                 </div>
@@ -335,8 +332,7 @@
                                 style="font-size: 0.775rem; color: var(--color-text-muted); display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
                                 <div style="display: flex; align-items: center; gap: 0.35rem;">
                                     <i data-lucide="map-pin" style="width: 13px; height: 13px;"></i>
-                                    <span>{% if meeting.classroom %}{{ meeting.classroom.title|truncatechars:22 }}{%
-                                        else %}Online Room{% endif %}</span>
+                                    <span>{% if meeting.classroom %}{{ meeting.classroom.title|truncatechars:22 }}{% else %}Online Room{% endif %}</span>
                                 </div>
 
                                 {% if meeting.meeting_code %}

@@ -490,7 +490,7 @@
                     <td>
                         {% if rec.classroom %}
                         <div style="font-weight: 600; color: var(--color-text-main);">{{ rec.classroom.title }}</div>
-                        <div style="font-size: 0.75rem; color: var(--color-text-muted);">{{ rec.classroom.course_code|default:"Course" }}</div>
+                        <div style="font-size: 0.75rem; color: var(--color-text-muted);">{{ rec.classroom.class_code|default:"Course" }}</div>
                         {% else %}
                         <span style="color: var(--color-text-muted); font-size: 0.85rem;">Unassigned</span>
                         {% endif %}

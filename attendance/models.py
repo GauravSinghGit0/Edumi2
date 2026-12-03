@@ -252,6 +252,33 @@ class EngagementReport(models.Model):
     class Meta:
         ordering = ['-generated_at']
 
+    def _avg_student_metric(self, *keys):
+        """Average the first matching numeric metric across student_data entries."""
+        if isinstance(self.student_data, list):
+            vals = []
+            for entry in self.student_data:
+                if not isinstance(entry, dict):
+                    continue
+                for key in keys:
+                    if key in entry and entry[key] is not None:
+                        vals.append(float(entry[key]))
+                        break
+            if vals:
+                return round(sum(vals) / len(vals), 1)
+        return round(float(self.class_engagement_score or 0.0), 1)
+
+    @property
+    def avg_attention_score(self):
+        return self._avg_student_metric('attention_score', 'presence_pct', 'engagement_score')
+
+    @property
+    def avg_head_pose_score(self):
+        return self._avg_student_metric('head_pose_score', 'presence_pct', 'engagement_score')
+
+    @property
+    def attended_students(self):
+        return len(self.student_data) if isinstance(self.student_data, list) else 0
+
     def __str__(self):
         return f"Engagement Report — {self.meeting.title}"
 
