@@ -81,7 +81,9 @@
     --color-info: #06b6d4;
 
     --color-bg-app: #f8fafc;
+    --color-bg-subtle: #f8fafc;
     --color-bg-card: #ffffff;
+    --color-surface: #ffffff;
     --color-bg-hover: #f1f5f9;
     --color-border: #e2e8f0;
 
@@ -184,9 +186,13 @@
 body.dark-mode,
 html.dark-mode {
     --color-bg-app: #0f172a;
+    --color-bg-subtle: #0f172a;
     --color-bg-card: #1e293b;
+    --color-surface: #1e293b;
+    --color-surface-dark: #1e293b;
     --color-bg-hover: #334155;
     --color-border: #334155;
+    --color-border-dark: #334155;
 
     --color-text-main: #f8fafc;
     --color-text-muted: #94a3b8;
