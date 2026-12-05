@@ -611,15 +611,6 @@ def delete_user(request, user_id):
         return redirect('user_management')
 
 
-@login_required
-def architecture_view(request):
-    """Display system architecture visualization (admin only)."""
-    if not check_admin(request.user):
-        return redirect('login')
-    from accounts.views._architecture_html import ARCHITECTURE_HTML
-    return HttpResponse(ARCHITECTURE_HTML)
-
-
 # =========================================================
 # INDUSTRY-LEVEL ADMIN QUICK ACTION & EXPORT VIEWS
 # =========================================================

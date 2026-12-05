@@ -1,6 +1,6 @@
 <!-- ══════════════ TAB 3: PEOPLE & CLASS ROSTER ══════════════ -->
 <div id="tabContentPeople" class="tab-content-panel" style="display: none;">
-    <div style="display: grid; grid-template-columns: {% if is_teacher %}1fr 1fr{% else %}1fr{% endif %}; gap: 2rem;">
+    <div class="roster-grid{% if not is_teacher %} roster-grid-single{% endif %}">
         <!-- Pending Requests (Teacher Only) -->
         {% if is_teacher %}
         <div class="section-card" style="display: flex; flex-direction: column;">

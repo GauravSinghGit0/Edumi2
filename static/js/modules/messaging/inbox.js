@@ -311,12 +311,11 @@ if (document.readyState === 'complete' || document.readyState === 'interactive')
 
 /* ── Active Conversation Handling & Composer ── */
 function initMessageComposer() {
-  if (document.body.dataset.messageComposerInitialized === 'true') return;
   const msgInput = document.getElementById('msgInput');
   const messageForm = document.getElementById('messageForm');
-  if (!msgInput || !messageForm) return;
+  if (!msgInput || !messageForm || messageForm.dataset.composerInitialized === 'true') return;
 
-  document.body.dataset.messageComposerInitialized = 'true';
+  messageForm.dataset.composerInitialized = 'true';
 
   /* ── Emoji Selection ── */
   const ALL_EMOJIS = ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😚','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','😐','😑','😶','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓','🧐','😕','😟','🙁','☹️','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','💩','🤡','👻','👽','🤖','👋','🤚','🖐️','✋','🤝','🙌','👏','👍','👎','✊','💪','🙏','✍️','👌','🤌','✌️','🤞','🤟','🤘','👈','👉','👆','👇','☝️','👐','🤲','❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','💕','💞','💓','💗','💖','💘','💝','💯','💢','💥','💫','💦','💨','🎉','🎊','🎈','🎁','🏆','🥇','⭐','🌟','✨','🔥','💎','🚀','🌈','🎵','🎶','🎮','🏠','🌍','🌙','☀️','⛅','🌊','🌺','🌸','🌹','🍎','🍕','🍔','🎂','🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐯','🦁','🐮','🐷','🐸','🐙'];

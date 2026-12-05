@@ -16,7 +16,7 @@
             </div>
             <div class="edumi-confirm-titles">
                 <h3 id="edumiConfirmTitle">Confirm Action</h3>
-                <p id="edumiConfirmDesc">Are you sure you want to proceed with this administrative action?</p>
+                <p id="edumiConfirmDesc">Are you sure you want to proceed with this action?</p>
             </div>
             <button type="button" class="admin-modal-close" onclick="EdumiConfirm.cancel()">&times;</button>
         </div>
@@ -145,6 +145,7 @@
                 };
 
                 modal.classList.add('active');
+                modal.setAttribute('aria-hidden', 'false');
                 if (this._matchText) {
                     setTimeout(() => promptInput.focus(), 150);
                 }
@@ -158,7 +159,10 @@
 
         close() {
             const modal = document.getElementById('edumiConfirmModal');
-            if (modal) modal.classList.remove('active');
+            if (modal) {
+                modal.classList.remove('active');
+                modal.setAttribute('aria-hidden', 'true');
+            }
         }
     };
 

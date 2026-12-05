@@ -1,7 +1,7 @@
 <!-- Chat Messages History -->
 <div class="messages-chat-history" id="messagesContainer">
-  {% if messages %}
-    {% for message in messages %}
+  {% if chat_messages %}
+    {% for message in chat_messages %}
     {% if message.show_date_separator %}
     <div class="chat-date-separator"><span>{{ message.date_label }}</span></div>
     {% endif %}

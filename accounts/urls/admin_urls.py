@@ -9,14 +9,12 @@ urlpatterns = [
     path('admin/users/',                        views.user_management,                      name='user_management'),
     path('admin/users/<int:user_id>/edit/',     views.admin_edit_user,                      name='admin_edit_user'),
     path('admin/users/<int:user_id>/delete/',   views.delete_user,                          name='delete_user'),
-    path('admin/architecture/',                 views.architecture_view,                    name='architecture'),
 
     # Legacy redirects to prevent 404s
     path('admin-panel/',                        lambda request: redirect('admin_panel', permanent=True)),
     path('user-management/',                    lambda request: redirect('user_management', permanent=True)),
     path('user-management/<int:user_id>/edit/', lambda request, user_id: redirect('admin_edit_user', user_id=user_id, permanent=True)),
     path('delete-user/<int:user_id>/',          lambda request, user_id: redirect('delete_user', user_id=user_id, permanent=True)),
-    path('architecture/',                       lambda request: redirect('architecture', permanent=True)),
 
     # User 360 & status controls
     path('admin/users/<int:user_id>/',                  views.admin_user_detail,            name='admin_user_detail'),

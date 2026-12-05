@@ -2,9 +2,10 @@
 
 > **System Designation:** EduMi Academic Operating System  
 > **Architecture Version:** 3.1.0 (Current Production Enterprise Release)  
-> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, PostgreSQL 15+ (with SQLite3 Resilient Fallback), Celery 5.3, Django Compressor + Hotwired Turbo 8  
+> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, PostgreSQL 15+ (with SQLite3 Resilient Fallback), Celery 5.3 + Beat, Django Compressor + Hotwired Turbo 8  
 > **Coursework & Compliance:** SIV864 / CSM 011 Special Module on Multimedia Processing & Communication (DEI & IIT Delhi) | DPDP Act (2023) | FERPA | GDPR  
 > **Repository:** `d:\Edumi2` | **Status:** Production Ready | 205/205 Tests Passing (100% OK)
+> **Related Docs:** [Main README](../README.md) · [Full Software Report](EDUMI_FULL_SOFTWARE_REPORT.md) · [Developer Onboarding Guide](DEVELOPER_GUIDE.md)
 
 ---
 
@@ -92,6 +93,8 @@ Academic institutions operate under extreme operational friction when managing d
 
 EduMi is structured into five distinct, decoupled architectural tiers designed for high concurrency, zero-downtime fault isolation, and sub-second media delivery:
 
+![EduMi System Architecture Diagram](../static/images/edumi_architecture.svg)
+
 ```mermaid
 flowchart TD
     %% TIER 1: CLIENT LAYER
@@ -176,12 +179,12 @@ The EduMi ecosystem coordinates six specialized system daemons running over dist
 
 | Service / Subsystem | Port | Protocol | Binding Address | Ingress / Internal | Functional Purpose |
 |---|---|---|---|---|---|
-| **Daphne ASGI Server** | `8002` | HTTP / HTTPS / WSS | `0.0.0.0` (All interfaces) | Internal & Ingress | Core application monolith, REST APIs, WebSocket consumers, Django Admin. |
-| **Nginx Reverse Proxy** | `80` / `443` | HTTP -> HTTPS / WSS | `0.0.0.0` | Public Ingress | SSL termination, Gzip/Brotli compression, static file caching, X-Accel-Redirect, reverse proxy routing. |
+| **Daphne ASGI Server** | `8002` *(Dev)* / `8002–8007` *(Linux Pool)* | HTTP / HTTPS / WSS | `0.0.0.0` (Dev) / `127.0.0.1` (Prod) | Internal & Ingress | Core application monolith (`edumi-auth`, `edumi-admin`, `edumi-meeting`, `edumi-msg`, `edumi-profile`, `edumi-video`), REST APIs, WebSocket consumers, Django Admin. |
+| **Nginx Reverse Proxy** | `80` / `443` | HTTP -> HTTPS / WSS | `0.0.0.0` | Public Ingress | SSL termination, Gzip/Brotli compression, static file caching, `X-Accel-Redirect` (`/internal_media/`), forged Host drop (`444`), rate limiting, reverse proxy routing. |
 | **LiveKit SFU (Signaling)** | `7880` | HTTP / WebSocket | `0.0.0.0` | Public & Internal | WebRTC room signaling, client authentication JWT validation, room metadata. |
 | **LiveKit SFU (TCP Media)** | `7881` | TCP | `0.0.0.0` | Public Ingress | Fallback WebRTC RTP/RTCP transport for firewalls blocking UDP. |
 | **LiveKit SFU (UDP Media)** | `7882` / `50000–50200` | UDP | `0.0.0.0` | Public Ingress | Primary ultra-low latency WebRTC RTP/RTCP audio and video transport. |
-| **Camera Gateway Microservice** | `8008` | HTTP / HTTPS (Daphne ASGI) | `0.0.0.0` | Internal / Proxied | Decoupled OpenCV RTSP/mobile stream ingestion, async MJPEG proxy, real-time headcount. |
+| **Camera Gateway Microservice** | `8008` | HTTP / HTTPS (Daphne ASGI) | `0.0.0.0` | Internal / Proxied | Decoupled OpenCV RTSP/mobile stream ingestion, cached async MJPEG proxy, real-time headcount (`streaming_service/serve.py`). |
 | **Redis Broker & Cache** | `6379` | TCP | `127.0.0.1` (Localhost) | Internal Only | In-memory message bus for Channels, Celery task queue, sliding-window cache. |
 | **PostgreSQL Database** | `5432` | TCP | `127.0.0.1` (Localhost) | Internal Only | Primary ACID relational database storing users, courses, attendance, and metadata. |
 | **Ollama Local AI Server** | `11434` | HTTP REST | `127.0.0.1` (Localhost) | Internal Only | Local vector embedding extraction (`nomic-embed-text`) and LLM inference (`phi:latest`), alongside optional Gemini API. |
@@ -235,25 +238,27 @@ The network architecture is explicitly optimized for asymmetric network conditio
 
 ## 4. Subsystem Deep-Dive & Modular Architecture (All Modules)
 
-EduMi consists of **11 Django application modules** plus **3 core/edge packages** (`edumi_core/`, `streaming_service/`, `monitoring/`), comprising **57 custom relational models** (**63 total ORM models** including Django built-ins) and **622 registered URL patterns**.
+EduMi consists of **11 Django application modules** plus **3 core/edge packages** (`edumi_core/`, `streaming_service/`, `monitoring/`), comprising **57 custom relational models** (**63 total ORM models** including Django built-ins) and **620 registered URL patterns**.
 
 ```
 Edumi2/
-├── edumi_core/        # Core Configuration, ASGI Routing, Feature Flags, Middleware Stack
-├── accounts/          # Identity Access Management, Granular RBAC, WebP Avatars, OTP
-├── academics/         # Domain-Extracted Course & Classroom Enrollment (Classroom, ClassroomMembership)
-├── course_materials/  # Digital Library & Course Materials (app_label: library; MaterialUnit, StudyMaterial, MaterialChunk)
-├── meetings/          # LiveKit WebRTC Virtual Classrooms, Host Controls, Encrypted Chat
-├── attendance/        # YuNet + SFace Biometric Attendance, Liveness, Async Face Worker, Analytics
-├── cameras/           # Unified RTSP & Mobile Camera Fleet, Headless H.265 Recording, Head Counting
-├── streaming_service/ # Standalone Daphne ASGI OpenCV & Async MJPEG Microservice (Port 8008)
-├── video_editing/     # Modular In-Browser Multi-Track Timeline Video Editor & FFmpeg NLE
-├── videos/            # Progressive Streaming & Access-Hardened HLS Video Lecture Catalog
-├── assignments/       # Coursework LMS, Magic-Byte Inspection, Anti-Cheating Quizzes
-├── rag_assistant/     # Hybrid Gemini / Ollama Vector Embeddings & Grounded Syllabus RAG (app_label: rag_workspace)
-├── monitoring/        # Celery Beat Worker Health Probes & Alerting
-└── common/            # Compression Service, Resilient Sessions, SiteSetting, AdminRole, AdminAuditTrail, Telemetry
+├── edumi_core/        # Core Configuration, ASGI Routing, Feature Flags, Middleware Stack -> edumi_core/README.md
+├── accounts/          # Identity Access Management, Granular RBAC, WebP Avatars, OTP    -> accounts/README.md
+├── academics/         # Domain-Extracted Course & Classroom Enrollment                  -> academics/README.md
+├── course_materials/  # Digital Library & Course Materials (app_label: library)         -> course_materials/README.md
+├── meetings/          # LiveKit WebRTC Virtual Classrooms, Host Controls, Encrypted Chat-> meetings/README.md
+├── attendance/        # YuNet + SFace Biometric Attendance, Liveness, Async Face Worker -> attendance/README.md
+├── cameras/           # Unified RTSP & Mobile Camera Fleet, Recording, Head Counting     -> cameras/README.md
+├── streaming_service/ # Standalone Daphne ASGI OpenCV & Async MJPEG Microservice (:8008)-> streaming_service/README.md
+├── video_editing/     # Modular In-Browser Multi-Track Timeline Video Editor & FFmpeg NLE-> video_editing/README.md
+├── videos/            # Progressive Streaming & Access-Hardened HLS Video Catalog       -> videos/README.md
+├── assignments/       # Coursework LMS, Magic-Byte Inspection, Anti-Cheating Quizzes    -> assignments/README.md
+├── rag_assistant/     # Hybrid Gemini / Ollama Vector Embeddings & Grounded Syllabus RAG-> rag_assistant/README.md
+├── monitoring/        # Celery Beat Worker Health Probes & Alerting                     -> monitoring/README.md
+└── common/            # Compression Service, Resilient Sessions, Governance & Telemetry -> common/README.md
 ```
+
+> **Note:** Every module above includes its own detailed `README.md` covering models, endpoints, architecture, and developer workflows. See the [Main README](../README.md) for quick navigation.
 
 ---
 
@@ -308,7 +313,7 @@ flowchart LR
 - **Role Hierarchy & Extended Profile (`UserProfile`):** Implements a `OneToOneField` with Django's `auth.User`. Defines three immutable roles: `student`, `teacher`, and `admin`. Governs university roll numbers, department codes, semester levels, bios, and emergency contact details.
 - **In-Memory WebP Avatar Compression:** Overrides `UserProfile.save()` to intercept image uploads entirely in RAM. Using Pillow, it downsamples images to a maximum bounding box of $500 \times 500$ via `LANCZOS` resampling, converts the color space to RGB, and encodes to WebP (`quality=80`, `method=4`) into an in-memory `BytesIO` buffer. Raw multi-megabyte JPEGs/PNGs are permanently shrunk to **35–65 KB**, cutting student directory page load sizes by **75%–85%**.
 - **Cryptographic Email OTP Lifecycle (`EmailVerificationOTP`):** Issues time-delimited 6-digit numeric OTPs valid for 300 seconds. To protect against database breach token exposure, raw OTPs are hashed using SHA-256 before persistence.
-- **Sliding-Window Rate Limiting (`accounts/rate_limiting.py`):** Utilizes Redis sliding-window key sets to throttle login and registration attempts (`REGISTRATION_RATE_LIMIT = 10` per hour), thwarting automated credential stuffing attacks.
+- **Sliding-Window Rate Limiting (`accounts/ratelimit.py`):** Utilizes cache-backed rate-limit windows (`rl:<action>:<ip>`) to throttle registration (`REGISTRATION_RATE_LIMIT = 10` per hour), password reset (`10` per 15 min), and verification resend (`5` per 15 min), returning HTTP 429 with `Retry-After`.
 - **WebSocket Push Notifications (`consumers.py`):** Binds active user browser sessions to unique WebSocket groups (`user_<id>`), instantly pushing real-time assignment alerts, grade publications, and system announcements.
 
 ---
@@ -354,10 +359,9 @@ sequenceDiagram
   - **Layer 3 (`f` - Full / 720p):** $1280 \times 720$ @ 30 fps, 1200 kbps (Active speaker spotlight and high-res screen sharing).
   The LiveKit SFU dynamically switches client downlink layers based on RTCP receiver reports, ensuring **zero video freezes** even on lossy rural links.
 - **Teacher Master Room Governance (`meeting_controls.py`):** Provides instant classroom orchestration endpoints:
-  - `mute_all_participants`: Remotely revokes audio publishing rights across all enrolled students.
-  - `lock_cameras`: Prevents student webcam activation during formal lectures.
-  - `eject_participant`: Immediately disconnects a student, blacklisting their session ID in `KickedParticipant`.
-  - `freeze_session`: Temporarily suspends media transmission during classroom pauses.
+  - `meeting_global_control`: Broadcasts `global_mute`, `global_camera_off`, `global_screenshare_off`, `allow_chat`, `allow_screen_share`, `student_can_view_camera`, and `student_can_view_screenshare` updates via Django Channels.
+  - `kick_participant` / `revoke_ban`: Immediately disconnects a student with a 1-hour ban in `KickedParticipant` (or revokes early).
+  - `sleep_meeting` / `unfreeze_meeting`: Temporarily pauses or resumes live classroom sessions (`sleep_status`).
 - **Encrypted In-Meeting Chat (`MeetingChat`):** Text communication during lectures is encrypted at rest using `EncryptedTextField` (Fernet AES-128-CBC + HMAC-SHA256).
 
 ---
@@ -398,7 +402,7 @@ flowchart TD
 - **Apache 2.0 Neural Models:** Eliminates restrictive commercial models (e.g., dlib/face_recognition under CC-BY-NC 4.0) by adopting OpenCV Model Zoo’s official Apache 2.0 models (with standard and quantized `int8` variants stored in `models/`):
   - **Detector:** `face_detection_yunet_2023mar.onnx` ($320 \times 320$ base input, 0.6 score threshold, 0.3 NMS).
   - **Recognizer:** `face_recognition_sface_2021dec.onnx` extracting normalized 128-dimensional embedding vectors.
-- **Zero Raw Photo Retention:** Enrollment photographs exist only in volatile server memory during initial registration. Once the 128-D feature vector is calculated, the raw image file is immediately deleted from disk and memory.
+- **Zero Raw Photo Retention (Interactive Capture):** During webcam registration (`capture_face_photo`) and live pre-join checks, images are processed purely in RAM via `FaceService.extract_embedding()` and discarded immediately. Registration enforces compliance checks (min `50×50` px face, lighting, no mask, no glasses, plain background). Note: async upload tasks (`process_face_registration`) may temporarily store `face_photo` which can be purged anytime via `python manage.py cleanup_face_photos`.
 - **Biometric Encryption at Rest (`encryption_service.py`):** The extracted 128-D vector is serialized, encrypted using Fernet (`AES-128-CBC` with `HMAC-SHA256` integrity authentication), and paired with a SHA-256 integrity checksum in `StudentFaceProfile`.
 - **Anti-Spoofing & Liveness Assurance:** Applies face ROI grayscale variance validation (`MIN_LIVENESS_VARIANCE = 4.0`) and multi-frame motion differential checks (`MIN_MOTION_DIFF = 1.0`, with `2.7_80x80_MiniFASNetV2.onnx` staged in `models/`) alongside `face-api.js` client alignment guidance, rejecting static photograph printouts and screen replays.
 - **Engagement & Landmark Telemetry (`engagement_service.py`, `face_tracking_consumer.py`, `face_worker.py`):** Periodically samples classroom video streams (with optional Redis stream offloading via `FeatureFlags.USE_ASYNC_FACE_TRACKING`) and runs `estimate_emotion_from_landmarks()` using YuNet 5-point facial geometry to classify attention (`focused`, `distracted`, `happy`, `tired`, `confused`), generating post-lecture heatmaps in `EngagementReport`.
@@ -433,7 +437,7 @@ flowchart LR
 
 #### Key Capabilities & Architecture:
 - **Dedicated Camera Gateway Microservice (`streaming_service/`):** Heavy OpenCV video stream decoding, async MJPEG streaming, and computer vision analytics are decoupled from the core web process into a dedicated **Daphne ASGI microservice** (`streaming_service/serve.py`) running on port **8008** (with optional SSL/TLS support). Communications are authenticated via an HMAC SHA-256 header token (`CAMERA_SERVICE_SECRET`) and authenticated session checks.
-- **Continuous Lecture Recording Engine (`cameras/recording_engine.py`):** Spawns background FFmpeg threads capturing RTSP feeds into partitioned `.mp4` chunks (`RecordingChunk`). Employs **H.265 (HEVC) CRF 28/32 fast** (`-tag:v hvc1`), reducing raw 5.2 Mbps streams to ~1.8 Mbps—a **>50% disk storage saving** that maintains pin-sharp chalkboard legibility.
+- **Continuous Lecture Recording Engine (`cameras/recording_engine.py`):** Spawns background FFmpeg threads (`RecordingEngine`) capturing camera feeds (auto-probing hardware encoders `h264_nvenc`, `h264_qsv`, `h264_amf` with fallback to `libx264`) into partitioned recordings (`CameraRecording`, `RecordingChunk`), finalized asynchronously by Celery (`cameras.tasks.process_recording_task`). Complementary offline/batch archival uses **H.265 (HEVC) CRF 28/32 fast** (`-tag:v hvc1`) via `EduMiCompressionService.compress_cctv_storage()`, reducing raw 5.2 Mbps streams to ~1.8 Mbps (**>50% disk savings**).
 - **Automated WebP Thumbnail Extraction:** Replaces uncompressed JPEG frame dumps with `EduMiCompressionService.generate_video_thumbnail_webp()`, producing WebP frames at `quality=80` (15–25 KB, 35% smaller than JPEG).
 - **Classroom Crowd Head Counting (`HeadCountSession`, `HeadCountLog`):** Performs continuous occupancy monitoring at configurable intervals (`HEAD_COUNT_INTERVAL = 30s`) using a multi-model fusion detector (OpenCV HOG people detector + frontal/profile face and upper-body Haar cascades with 20-frame median stabilization). Logs timestamped student counts, bounding box coordinates, and room density metrics.
 - **Unified Mobile Camera Integration (`cameras/`):** Previously separated `mobile_cameras/` routes were consolidated into `cameras.models.Camera` (`camera_type` choices: `rtsp`, `ip_webcam`, `droidcam`, `other`; `/mobile-cameras/` redirects to `/cameras/`). Permits teachers to connect smartphones over campus Wi-Fi with full DVR recording and headcount support.
@@ -449,16 +453,16 @@ flowchart TD
     subgraph Browser_Studio ["In-Browser NLE Studio (HTML5 Video & Canvas)"]
         Upload["UnifiedMediaUploader (Video, Audio, Image)<br/>Zero-Page-Reload AJAX"] --> SizeCheck{"File Size > 10 MB?"}
         SizeCheck -->|Yes| ParallelChunks["Parallel Chunked Upload<br/>(/video-editing/chunked-upload/)"]
-        SizeCheck -->|No| DirectUpload["Multipart POST<br/>(/video-editing/media/upload/)"]
+        SizeCheck -->|No| DirectUpload["Multipart POST<br/>(/video-editing/project/<id>/upload-asset/)"]
 
         ParallelChunks & DirectUpload --> ProxyReady[Proxy & Waveform Ready]
-        ProxyReady --> MultiTrackTimeline["Multi-Track Canvas Timeline Lanes<br/>• Video Track (#videoTrack)<br/>• Audio Track (#audioTrack)<br/>• Text Track (#textTrack)"]
+        ProxyReady --> MultiTrackTimeline["Multi-Track Canvas Timeline Lanes<br/>• Video Track (#video-track-row)<br/>• Audio Track (#audio-track-row)<br/>• Text Track (#text-track-row)"]
         MultiTrackTimeline --> UserEdits["Perform Edits: Cut, Split, Trim, Speed,<br/>Audio Leveling, Text Captions, Filters"]
         UserEdits --> StatePersistence["Non-Destructive State:<br/>Persist VideoProject.timeline_state JSON"]
     end
 
     subgraph Background_Workers ["Background Celery Worker Fleet (tasks.py)"]
-        ParallelChunks & DirectUpload --> TaskProxy["generate_proxy_task<br/>H.264 360p Ultrafast (CRF 30, -g 15)"]
+        ParallelChunks & DirectUpload --> TaskProxy["extract_metadata_and_proxies_task<br/>H.264 360p Ultrafast (CRF 30)"]
         ParallelChunks & DirectUpload --> TaskWave["generate_waveform_task<br/>8 kHz Mono PCM Waveform Peak Array"]
         ParallelChunks & DirectUpload --> TaskFilm["generate_filmstrip_task<br/>WebP Filmstrip Sprite Frames"]
 
@@ -470,7 +474,7 @@ flowchart TD
 
     subgraph Compiler_Pipeline ["FFmpeg Compilation Engine (timeline_compiler.py)"]
         StatePersistence --> CompileTrigger["Export Triggered (Celery / Thread)"]
-        CompileTrigger --> ComplexFiltergraph["Build Complex Multi-Input Filtergraph:<br/>• Aspect Ratio Pad: 1920x1080<br/>• Synthetic Silent Audio Sync: anullsrc (44.1 kHz)<br/>• Audio Mix: amix=inputs=...:duration=first<br/>• Drawtext Clamping: between(t, start, end)"]
+        CompileTrigger --> ComplexFiltergraph["Build Complex Multi-Input Filtergraph:<br/>• Aspect Ratio Pad: 1920x1080<br/>• Synthetic Silent Audio Sync: anullsrc (44.1 kHz)<br/>• Audio Mix: amix=inputs=...:duration=longest<br/>• Drawtext Clamping: between(t, start, end)"]
         ComplexFiltergraph --> FastStart["Master MP4 Render with -movflags +faststart"]
         FastStart --> DualExportPipeline["Dual-Export Matrix:<br/>1. H.264 CRF 23 Web Stream (100% Playback)<br/>2. H.265 CRF 26 Archival (44.6% Storage Reduction)"]
         DualExportPipeline --> CourseCatalog["Publish Directly to LMS Course Lectures"]
@@ -484,16 +488,16 @@ flowchart TD
   - Client-side duration extraction via temporary in-memory `<video>` and `<audio>` objects (`loadedmetadata` listener), assigning default 5.0s to images.
   - Dual-mode upload routing: files $\le 10$ MB use direct multipart AJAX POST, while files $> 10$ MB are sliced into parallel chunks sent to `/video-editing/chunked-upload/` with progress bar callbacks.
   - Asynchronous DOM injection: dynamically renders `.ve-grid-item.asset-card` elements into `#assets-grid-container` with draggable JSON metadata.
-- **Multi-Track Timeline Lanes (`#timelineTracks`):** Modern CapCut/Canva layout featuring dedicated tracks for Video (`#videoTrack`), Audio (`#audioTrack`), and Text (`#textTrack`). Lanes dynamically toggle visibility (`display: flex`), preventing clutter when certain tracks are unused.
+- **Multi-Track Timeline Lanes (`#timeline-tracks-wrapper`):** Modern CapCut/Canva layout featuring dedicated tracks for Video (`#video-track-row` / `#trim-track`), Audio (`#audio-track-row` / `#audio-track`), and Text (`#text-track-row` / `#text-track-content`). Lanes dynamically toggle visibility (`display: flex`), preventing clutter when certain tracks are unused.
 - **Linked vs. Separated Audio Modes:** Allows instructors to either keep video and audio linked in lockstep or split the audio track into an independent audio lane for volume ducking, background music blending, or asynchronous trimming.
-- **Sub-10 Second 360p Ultrafast Proxy Generation:** Generates a lightweight editing proxy via `EduMiCompressionService.generate_editor_proxy()` using `scale=-2:360`, `libx264`, `preset=ultrafast`, `crf=30`, and a tight keyframe interval (`-g 15`). Yields a **95 ms seeking latency** on HTML5 video elements, eliminating scrubbing lag on budget teacher laptops.
+- **Sub-10 Second 360p Ultrafast Proxy Generation:** Generates a lightweight editing proxy via `EduMiCompressionService.generate_editor_proxy()` using `scale=-2:360`, `libx264`, `preset=ultrafast`, `crf=30`, `-an`, and `-movflags +faststart` (plus optional HLS proxy segments via `generate_hls_proxy_stream()` at `crf=28`). Yields a **95 ms seeking latency** on HTML5 video elements, eliminating scrubbing lag on budget teacher laptops.
 - **8 kHz Mono PCM Waveform Generation:** Extracts audio stream data into normalized peak arrays (`waveform.json`) for real-time visualization on audio tracks using `wavesurfer.js`.
 - **WebP Filmstrip Extraction:** Asynchronously extracts timeline preview sprites as WebP thumbnails every 5 seconds, enabling visual scrubbing previews across the timeline playhead.
 - **Complex Filtergraph Compiler (`timeline_compiler.py`):** Translates multi-track JSON timelines into multi-input FFmpeg filtergraphs:
   - Video stream trimming, aspect ratio normalization (`scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30`).
   - Audio sample rate synchronization: Clips lacking audio are padded with synthetic silent channels (`anullsrc=d=...:r=44100:cl=stereo`), preventing FFmpeg filtergraph crashes during concatenation.
-  - Multi-track background audio mixing (`amix=inputs=...:duration=first:dropout_transition=2`).
-  - Text overlay rendering with font fallback, box borders, and time interval clamping (`between(t, start, end)`).
+  - Multi-track background audio mixing (`amix=inputs=...:duration=longest:dropout_transition=0`).
+  - Text overlay rendering via UTF-8 `textfile=` injection protection, font fallback, box borders, and time interval clamping (`between(t, start, end)`).
 - **Web-Optimized FastStart Finalization:** Master exports are compiled with `-movflags +faststart`, shifting the MP4 `moov` atom header to the beginning of the container. Students can begin streaming the video immediately without waiting for multi-gigabyte downloads.
 - **Direct Publishing to Course Catalog:** Teachers can publish edited projects directly into course lectures via `publish_to_lecture`.
 
@@ -681,7 +685,7 @@ flowchart TD
 
 ## 5. Data Architecture & Dual-Database Resilience
 
-EduMi implements a self-healing, zero-downtime database failover architecture configured in [`edumi_core/settings.py`](file:///d:/Edumi2/edumi_core/settings.py):
+EduMi implements a self-healing, zero-downtime database failover architecture configured in [`edumi_core/settings.py`](../edumi_core/settings.py):
 
 ```mermaid
 flowchart TD
@@ -694,7 +698,7 @@ flowchart TD
     PgTest -->|Failure| WarnFallback["Emit RuntimeWarning:<br/>PostgreSQL connection failed. Falling back."]
     Probe -->|Unreachable| WarnFallback
     
-    WarnFallback --> SQLiteConn["Bind Local Resilient SQLite3 Engine<br/>• Path: database/db.sqlite3<br/>• timeout=30s | check_same_thread=False"]
+    WarnFallback --> SQLiteConn["Bind Local Resilient SQLite3 Engine<br/>• Path: database/db.sqlite3<br/>• timeout=30–60s | check_same_thread=False"]
     SQLiteConn --> FallbackDB[("SQLite3 Resilient Mode ACTIVE")]
     
     FallbackDB --> MiddlewareGuard["DatabaseErrorMiddleware Active:<br/>Catches 'database is locked'<br/>Returns HTTP 503 Retry Response"]
@@ -848,11 +852,11 @@ sequenceDiagram
     T->>N: 1. Upload Video Clip (media_uploader.js)
     N->>D: POST /video-editing/project/<id>/upload-asset/ (or /video-editing/chunked-upload/)
     D->>S: Save Master Raw Video Asset
-    D->>R: Dispatch Tasks: generate_proxy_task & generate_waveform_task
+    D->>R: Dispatch Tasks: extract_metadata_and_proxies_task & generate_waveform_task
     D-->>T: 200 OK: Asset Created (Asset ID: 88)
 
-    R->>C: Worker picks up generate_proxy_task
-    C->>C: FFmpeg: H.264 360p Ultrafast (crf=30, -g 15)
+    R->>C: Worker picks up extract_metadata_and_proxies_task
+    C->>C: FFmpeg: H.264 360p Ultrafast (crf=30, -an, +faststart)
     C->>S: Save proxy_360p.mp4 (Sub-10s Turnaround)
     R->>C: Worker picks up generate_waveform_task
     C->>C: FFprobe 8 kHz Mono PCM Peak Extraction
@@ -864,8 +868,8 @@ sequenceDiagram
     T->>D: POST /video-editing/project/12/save-timeline/ (JSON Payload)
     D->>D: Save VideoProject.timeline_state
 
-    T->>D: 3. Click "Export Project"
-    D->>R: Dispatch export_timeline_project_task
+    T->>D: 3. Click "Export Project" (/video-editing/project/12/export/)
+    D->>R: Dispatch export_video_task
     R->>C: Worker executes export
     C->>TC: Compile Filtergraph (timeline_compiler.py)
     TC->>TC: Normalize video dimensions (1080p pad), inject anullsrc silent audio, overlay drawtext
@@ -915,7 +919,7 @@ flowchart TD
 | **Media IDOR & Traversal** | Cross-tenant access to private video project assets or proxies. | Path containment validation (`abs_clip_path.startswith(media_root)`) and project ownership scoping (`proxies/<owner_id>/<project_id>/`). |
 | **Malicious Uploads** | Attackers disguising executables as `.pdf` or `.png` homework submissions. | Binary magic-byte header inspection (`common/validators.py`), blocking Windows PE (`MZ`), Linux ELF (`\x7fELF`), and shell scripts. |
 | **Memory Exhaustion** | Unbounded HTTP Range streaming causing ASGI Daphne worker memory bloat. | Enforced **1 MB chunk buffer** (`MAX_SERVE_CHUNK = 1048576`), capping streaming memory footprints to $< 2$ MB per client. |
-| **Authentication Throttling**| Distributed brute-force login and OTP credential stuffing attacks. | Redis-backed sliding-window rate limiters (`accounts/rate_limiting.py`), restricting registrations to 10 attempts/hour. |
+| **Authentication Throttling**| Distributed brute-force login and OTP credential stuffing attacks. | Cache-backed rate limiters (`accounts/ratelimit.py`), restricting registrations to 10 attempts/hour and password resets to 10 attempts/15 min, backed by Nginx `auth_limit`. |
 | **Inter-Service API Spoofing**| Unauthorized direct HTTP calls to the Camera Gateway Microservice on port 8008. | Cryptographic HMAC-SHA256 inter-service signature validation (`CAMERA_SERVICE_SECRET`). |
 
 ---
@@ -946,6 +950,13 @@ The startup orchestrator executes the following sequence:
    - `python -m celery -A edumi_core worker -l info -P threads` (Celery Task Worker Fleet)
 5. **Port Health Probes:** Verifies TCP socket readiness via `Test-TcpPort` / `Wait-ForPort` before launching the main server.
 6. **Daphne SSL Ingress:** Launches `run_ssl_server.py` (Daphne HTTPS/WSS on port `8002`), outputting accessible local and LAN URLs.
+
+### 9.3 Linux Production Systemd & Nginx Topology (`deploy.sh`)
+
+On Ubuntu 20.04/22.04/24.04 LTS production servers (`sudo bash deploy.sh`), EduMi runs a multi-process systemd architecture behind Nginx:
+- **6 Load-Balanced Daphne ASGI Workers (`edumi_backend` upstream):** `edumi-auth` (`:8002`), `edumi-admin` (`:8003`), `edumi-meeting` (`:8004`), `edumi-msg` (`:8005`), `edumi-profile` (`:8006`), `edumi-video` (`:8007`).
+- **Edge & Async Services:** `edumi-livekit` (`:7880/:7881/:7882`), `edumi-camera` (`streaming_service/serve.py` on `:8008`), and `edumi-celery` (`celery -A edumi_core worker -l info -P threads`).
+- **Hardened Nginx Ingress:** Drops unknown/forged `Host` header probes with HTTP `444`, serves `/static/` directly, delegates `/internal_media/` via `X-Accel-Redirect`, proxies `/livekit-proxy/`, `/ws/`, and camera `/feed|/zoom|/test` endpoints, and blocks `.env`/`.py`/`.sqlite3`/`.log` paths.
 
 ---
 

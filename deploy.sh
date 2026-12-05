@@ -362,6 +362,8 @@ info "Writing production .env file configured for HTTPS & $DOMAIN..."
 
 EXISTING_SECRET=$(grep '^SECRET_KEY=' "$ENV_FILE" 2>/dev/null | tail -n 1 | cut -d '=' -f 2- | tr -d '"' | tr -d "'" || echo "")
 EXISTING_FACE=$(grep '^FACE_ENCRYPTION_KEY=' "$ENV_FILE" 2>/dev/null | tail -n 1 | cut -d '=' -f 2- | tr -d '"' | tr -d "'" || echo "")
+EXISTING_MSG_KEY=$(grep '^MESSAGE_ENCRYPTION_KEY=' "$ENV_FILE" 2>/dev/null | tail -n 1 | cut -d '=' -f 2- | tr -d '"' | tr -d "'" || echo "")
+EXISTING_LEGACY_KEYS=$(grep '^LEGACY_SECRET_KEYS=' "$ENV_FILE" 2>/dev/null | tail -n 1 | cut -d '=' -f 2- | tr -d '"' | tr -d "'" || echo "")
 
 # Preserve existing SMTP configurations
 EXISTING_EMAIL_BACKEND=$(grep '^EMAIL_BACKEND=' "$ENV_FILE" 2>/dev/null | tail -n 1 | cut -d '=' -f 2- || echo "")
@@ -398,7 +400,7 @@ EXISTING_OPENAI_API_KEY=$(grep '^OPENAI_API_KEY=' "$ENV_FILE" 2>/dev/null | tail
 EXISTING_OPENAI_MODEL=$(grep '^OPENAI_MODEL=' "$ENV_FILE" 2>/dev/null | tail -n 1 | cut -d '=' -f 2- || echo "")
 
 # Collect any additional custom user environment variables
-CUSTOM_ENV_KEYS=$(grep -v '^\s*#' "$ENV_FILE" 2>/dev/null | grep -v '^\s*$' | grep '=' | grep -v '^\(SECRET_KEY\|DEBUG\|ALLOWED_HOSTS\|SERVER_IP\|LOG_LEVEL\|DATABASE_URL\|REDIS_URL\|LIVEKIT_\|SECURE_SSL_REDIRECT\|SESSION_COOKIE_SECURE\|CSRF_COOKIE_SECURE\|FACE_\|CSRF_TRUSTED_ORIGINS\|CAMERA_\|FFMPEG_\|FFPROBE_\|EMAIL_\|DEFAULT_FROM_EMAIL\|AI_\|OPENAI_\|COMPRESS_\)' || echo "")
+CUSTOM_ENV_KEYS=$(grep -v '^\s*#' "$ENV_FILE" 2>/dev/null | grep -v '^\s*$' | grep '=' | grep -v '^\(SECRET_KEY\|DEBUG\|ALLOWED_HOSTS\|SERVER_IP\|LOG_LEVEL\|DATABASE_URL\|REDIS_URL\|LIVEKIT_\|SECURE_SSL_REDIRECT\|SESSION_COOKIE_SECURE\|CSRF_COOKIE_SECURE\|FACE_\|MESSAGE_ENCRYPTION_KEY\|LEGACY_SECRET_KEYS\|CSRF_TRUSTED_ORIGINS\|CAMERA_\|FFMPEG_\|FFPROBE_\|EMAIL_\|DEFAULT_FROM_EMAIL\|AI_\|OPENAI_\|COMPRESS_\)' || echo "")
 
 if [ -n "$EXISTING_SECRET" ]; then
     SECRET_KEY=$EXISTING_SECRET
@@ -445,6 +447,8 @@ CSRF_COOKIE_SECURE=$([ "$USE_LETSENCRYPT" = true ] || [ -f "/etc/letsencrypt/liv
 FACE_ENCRYPTION_KEY=$FACE_KEY
 FACE_MATCH_THRESHOLD=0.50
 FACE_PRESENCE_DURATION=30
+MESSAGE_ENCRYPTION_KEY=$EXISTING_MSG_KEY
+LEGACY_SECRET_KEYS=$EXISTING_LEGACY_KEYS
 
 CSRF_TRUSTED_ORIGINS=$CSRF_TRUSTED_STR
 

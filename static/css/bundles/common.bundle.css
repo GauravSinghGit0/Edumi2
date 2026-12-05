@@ -6110,4 +6110,298 @@ body.dark-mode .gclass-toast {
     }
 }
 
+/* ==========================================================================
+   9. SHARED CONFIRMATION MODAL & ACTION BUTTONS (EdumiConfirm - All Roles)
+   ========================================================================== */
+.btn-action,
+.btn-action-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: 0.5rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-decoration: none;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.btn-action {
+    padding: 0.72rem 1rem;
+    font-size: 0.82rem;
+}
+
+.btn-action-primary,
+.btn-action-sm.btn-action-primary {
+    background: linear-gradient(135deg, var(--color-primary, #7c3aed), var(--color-primary-hover, #6d28d9));
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 8px 16px rgba(124, 58, 237, 0.22);
+}
+
+.btn-action-secondary,
+.btn-action-sm.btn-action-secondary {
+    background: var(--color-bg-card, #ffffff);
+    border-color: var(--color-border, #e2e8f0);
+    color: var(--color-text-main, #0f172a);
+}
+
+.btn-action-danger,
+.btn-action-sm.btn-action-danger {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.14), rgba(220, 38, 38, 0.18));
+    border-color: rgba(239, 68, 68, 0.18);
+    color: var(--color-danger, #ef4444);
+}
+
+.btn-action-success,
+.btn-action-sm.btn-action-success {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(5, 150, 105, 0.18));
+    border-color: rgba(16, 185, 129, 0.18);
+    color: var(--color-success, #10b981);
+}
+
+.admin-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.admin-modal-overlay.active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.admin-modal-card {
+    background: var(--color-bg-card, #ffffff);
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: var(--radius-xl, 1rem);
+    width: 100%;
+    max-width: 580px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+    transform: translateY(20px) scale(0.97);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.admin-modal-overlay.active .admin-modal-card {
+    transform: translateY(0) scale(1);
+}
+
+.admin-modal-close {
+    background: none;
+    border: none;
+    color: var(--color-text-muted, #64748b);
+    font-size: 1.25rem;
+    cursor: pointer;
+    padding: 0.25rem;
+    border-radius: var(--radius-md, 0.5rem);
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.admin-modal-close:hover {
+    color: var(--color-danger, #ef4444);
+    background: rgba(239, 68, 68, 0.1);
+}
+
+.edumi-confirm-overlay {
+    z-index: 100050;
+}
+
+.edumi-confirm-card {
+    max-width: 490px;
+    width: 92%;
+    border-radius: var(--radius-xl, 1rem);
+    padding: 1.5rem;
+    background: var(--color-bg-card, #ffffff);
+    border: 1px solid var(--color-border, #e2e8f0);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.08);
+}
+
+body.dark-mode .edumi-confirm-card {
+    background: #1e293b;
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+}
+
+.edumi-confirm-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    position: relative;
+}
+
+.edumi-confirm-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.edumi-confirm-badge i,
+.edumi-confirm-badge svg {
+    width: 22px;
+    height: 22px;
+}
+
+.edumi-confirm-badge.danger {
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+.edumi-confirm-badge.warning {
+    background: rgba(245, 158, 11, 0.12);
+    color: #d97706;
+    border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.edumi-confirm-badge.primary,
+.edumi-confirm-badge.success {
+    background: rgba(139, 92, 246, 0.12);
+    color: var(--color-primary, #8b5cf6);
+    border: 1px solid rgba(139, 92, 246, 0.25);
+}
+
+.edumi-confirm-titles {
+    flex: 1;
+    min-width: 0;
+}
+
+.edumi-confirm-titles h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--color-text-main, #0f172a);
+}
+
+body.dark-mode .edumi-confirm-titles h3 {
+    color: #f8fafc;
+}
+
+.edumi-confirm-titles p {
+    margin: 0.3rem 0 0;
+    font-size: 0.85rem;
+    color: var(--color-text-muted, #64748b);
+    line-height: 1.45;
+}
+
+.edumi-confirm-impact {
+    background: var(--color-bg-subtle, rgba(0, 0, 0, 0.02));
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: var(--radius-md, 0.5rem);
+    padding: 0.85rem 1rem;
+    margin-bottom: 1.25rem;
+    font-size: 0.82rem;
+}
+
+body.dark-mode .edumi-confirm-impact {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.edumi-impact-title {
+    font-weight: 700;
+    color: var(--color-text-main, #0f172a);
+    margin-bottom: 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+body.dark-mode .edumi-impact-title {
+    color: #f1f5f9;
+}
+
+.edumi-confirm-impact ul {
+    margin: 0;
+    padding-left: 1.2rem;
+    color: var(--color-text-secondary, #475569);
+}
+
+body.dark-mode .edumi-confirm-impact ul {
+    color: #94a3b8;
+}
+
+.edumi-confirm-impact li {
+    margin-bottom: 0.25rem;
+}
+
+.edumi-confirm-prompt {
+    margin-bottom: 1.25rem;
+}
+
+.edumi-confirm-prompt label {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--color-text-muted, #64748b);
+    margin-bottom: 0.4rem;
+}
+
+.edumi-confirm-prompt label strong {
+    color: var(--color-danger, #ef4444);
+    font-family: monospace;
+    background: rgba(239, 68, 68, 0.08);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+}
+
+.edumi-confirm-prompt .admin-search-input {
+    width: 100%;
+    padding: 0.6rem 0.85rem;
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: 0.5rem;
+    background: var(--color-bg-card, #ffffff);
+    color: var(--color-text-main, #0f172a);
+    font-size: 0.85rem;
+}
+
+body.dark-mode .edumi-confirm-prompt .admin-search-input {
+    background: #0f172a;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #f8fafc;
+}
+
+.edumi-confirm-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    padding: 0;
+    border: none;
+    background: transparent;
+}
+
+body.dark-mode .btn-action-secondary {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+}
+
 

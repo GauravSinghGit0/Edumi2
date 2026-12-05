@@ -241,7 +241,7 @@ NAV_ITEM_GROUPS = {
     'user_management': {
         'url_names': {
             'user_management', 'user_list', 'user_detail', 'user_edit', 'user_delete',
-            'admin_all_users', 'admin_edit_user', 'delete_user', 'architecture',
+            'admin_all_users', 'admin_edit_user', 'delete_user',
             'admin_user_detail', 'admin_toggle_user_active',
         },
         'path_prefixes': ('/user-management/', '/admin/users/'),

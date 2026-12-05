@@ -705,6 +705,8 @@ EMOTION_LOGGING_ENABLED = env_bool('EMOTION_LOGGING_ENABLED', 'True')
 FACE_ENCRYPTION_KEY    = env('FACE_ENCRYPTION_KEY', required=True)
 FACE_MATCH_THRESHOLD   = float(env('FACE_MATCH_THRESHOLD', '0.50'))
 FACE_PRESENCE_DURATION = int(env('FACE_PRESENCE_DURATION', '30'))
+MESSAGE_ENCRYPTION_KEY = env('MESSAGE_ENCRYPTION_KEY', '')
+LEGACY_SECRET_KEYS     = env_list('LEGACY_SECRET_KEYS', '')
 
 
 # ==============================================================================

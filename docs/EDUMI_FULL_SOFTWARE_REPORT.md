@@ -4,9 +4,10 @@
 > **System Designation:** EduMi Academic Operating System (AOS)  
 > **Release Version:** 3.1.0 (Current Enterprise On-Premise Release)  
 > **Codebase Root:** `D:\Edumi2`  
-> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, Celery 5.3, PostgreSQL 15+ (with Self-Healing SQLite Fallback), Google Gemini / Ollama (Hybrid RAG), Django Compressor + Hotwired Turbo 8  
+> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, Celery 5.3 + Beat, PostgreSQL 15+ (with Self-Healing SQLite Fallback), Google Gemini / Ollama (Hybrid RAG), Django Compressor + Hotwired Turbo 8  
 > **Compliance & Legal Framework:** Indian Digital Personal Data Protection (DPDP) Act 2023, FERPA, GDPR  
 > **System Status:** Production Ready | 205/205 Unit & Regression Tests Passing (100% OK)
+> **Related Docs:** [Main README](../README.md) · [System Architecture Blueprint](SYSTEM_ARCHITECTURE.md) · [Developer Onboarding Guide](DEVELOPER_GUIDE.md)
 
 ---
 
@@ -284,7 +285,7 @@ flowchart TD
 #### Key Architectural Capabilities:
 - **Apache 2.0-Licensed Neural Models:** Employs OpenCV Model Zoo’s **YuNet** (`face_detection_yunet_2023mar.onnx`) and **SFace** (`face_recognition_sface_2021dec.onnx`, plus quantized `int8` variants in `models/`). Completely avoids restrictive commercial licenses (such as commercial constraints on older dlib models).
 - **Liveness & Anti-Spoofing Defense:** Enforces face ROI grayscale variance checks (`MIN_LIVENESS_VARIANCE = 4.0`) and multi-frame motion differential liveness (`MIN_MOTION_DIFF = 1.0`), with `2.7_80x80_MiniFASNetV2.onnx` staged in `models/`, defending against printed photograph attacks and screen replays.
-- **Zero Raw Image Retention:** Raw face images are processed purely in RAM and immediately freed. No raw student photos are stored on the server filesystem or database, satisfying strict regulatory mandates.
+- **Zero Raw Image Retention (Interactive Capture):** Interactive webcam captures are processed purely in RAM and discarded immediately after 128-D SFace embedding extraction (enforcing lighting, mask, glasses, plain background, and `50×50` px minimum face checks). Async background registration (`process_face_registration`) may write a temporary `face_photo` which can be purged anytime via `python manage.py cleanup_face_photos`.
 - **Fernet (AES-128-CBC + HMAC-SHA256) Encryption at Rest:** Extracted 128-dimensional embedding vectors are serialized, encrypted with a hardware-secured master key (`FACE_ENCRYPTION_KEY`), and stored inside `StudentFaceProfile`. Even in the event of an unauthorized database dump, facial vectors cannot be reconstructed.
 - **Engagement Telemetry & Async Face Worker (`face_tracking_consumer.py`, `face_worker.py`, `engagement_service.py`):** Computes landmark-based attention labels (`estimate_emotion_from_landmarks()` -> `focused`, `distracted`, `happy`, `tired`, `confused`) with optional Redis stream offloading via `FeatureFlags.USE_ASYNC_FACE_TRACKING`, aggregating results in `StudentEngagementSnapshot` and `EngagementReport`.
 
@@ -366,8 +367,10 @@ flowchart TD
 - **Non-Destructive Project Model (`VideoProject`, `ProjectAsset`, `EditOperation`):** User edits (cuts, trims, splits, audio volume adjustments, text captions, and rotations) are stored as JSON transformation graphs. Original source media remains completely untouched.
 - **Sub-10 Second 360p Ultrafast Proxy Generation:** High-resolution 1080p/4K lecture recordings are automatically downsampled to 360p proxies (`crf=30`, `-preset ultrafast`, `-g 15`), achieving a **95 ms seeking latency** for instant, stutter-free timeline scrubbing on low-spec teacher laptops.
 - **Multi-Track Audio Engine:** Enables multi-track background audio overlays, audio-video track separation, linked volume balancing, and SVG audio waveform visualization computed via 8 kHz 16-bit mono PCM extraction.
-- **Unified Media Uploader:** Zero-reload, drag-and-drop uploader supporting chunked parallel uploads for files exceeding 10 MB, with client-side duration and metadata extraction.
-- **Web-Optimized `-movflags +faststart` Output:** Compiles final exports with front-loaded MP4 `moov` atoms, enabling instant browser streaming without waiting for the entire file to download.
+- **Unified Media Uploader:** Zero-reload, drag-and-drop uploader (`static/js/video_editing/modules/media_uploader.js`) supporting 5 MB chunked parallel uploads for files exceeding 10 MB (`/video-editing/chunked-upload/`), with client-side duration and metadata extraction.
+- **Web-Optimized `-movflags +faststart` Output:** Compiles final exports via `export_video_task` (`timeline_compiler.py`) with front-loaded MP4 `moov` atoms, enabling instant browser streaming without waiting for the entire file to download, plus 1-click `publish_to_lecture` into `videos`.
+
+> **Module READMEs:** See [`accounts/README.md`](../accounts/README.md), [`academics/README.md`](../academics/README.md), [`course_materials/README.md`](../course_materials/README.md), [`meetings/README.md`](../meetings/README.md), [`attendance/README.md`](../attendance/README.md), [`cameras/README.md`](../cameras/README.md), [`streaming_service/README.md`](../streaming_service/README.md), [`video_editing/README.md`](../video_editing/README.md), [`videos/README.md`](../videos/README.md), [`assignments/README.md`](../assignments/README.md), [`rag_assistant/README.md`](../rag_assistant/README.md), [`common/README.md`](../common/README.md), [`edumi_core/README.md`](../edumi_core/README.md), and [`monitoring/README.md`](../monitoring/README.md) for deep subsystem details.
 
 ---
 
@@ -693,14 +696,34 @@ This architecture achieves a **2.5x–4.5x transcode speedup** and reduces peak 
 
 | Service Component | Port / Protocol | Transport | Process / Daemon | Primary Function |
 |---|---|---|---|---|
-| **HTTPS Web Portal** | `80` / `443` / `8002` | TCP / TLS | Nginx / Daphne ASGI | Main web interface, REST APIs, WebSockets |
-| **LiveKit SFU Signaling** | `7880` | TCP / HTTP | LiveKit Server | WebRTC room joins, token verification, signaling |
-| **LiveKit SFU WebRTC RTC**| `7881` | TCP / TLS | LiveKit Server | WebRTC TURN / TLS fallback |
+| **Nginx HTTPS Edge Proxy** | `80` / `443` | TCP / TLS | Nginx | TLS termination, `X-Accel-Redirect`, forged Host `444` drop, rate limiting |
+| **Daphne ASGI Core Pool** | `8002` *(Dev)* / `8002–8007` *(Linux)* | TCP / HTTP / WS | Daphne ASGI (`edumi-auth`..`edumi-video`) | Main web interface, REST APIs, Channels WebSockets (620 URL routes) |
+| **LiveKit SFU Signaling** | `7880` | TCP / HTTP | LiveKit Server (`edumi-livekit`) | WebRTC room joins, token verification, signaling |
+| **LiveKit SFU WebRTC RTC**| `7881` | TCP / TLS | LiveKit Server | WebRTC ICE/TCP fallback |
 | **LiveKit UDP Media Ports**| `7882` / `50000–50200` | UDP | LiveKit Server | Real-time WebRTC audio, video, and screen tracks |
-| **Camera Gateway Microservice**| `8008` | TCP / HTTP(S) | Daphne ASGI (`streaming_service`) | Dedicated OpenCV RTSP/mobile ingestion, async MJPEG & headcount CV |
+| **Camera Gateway Microservice**| `8008` | TCP / HTTP(S) | Daphne ASGI (`streaming_service`) | Dedicated OpenCV RTSP/mobile ingestion, cached async MJPEG & headcount CV |
 | **Redis Broker & Cache** | `6379` | TCP | Redis Server | Channels layer, Celery task queue, session cache |
-| **PostgreSQL Database** | `5432` | TCP | PostgreSQL 15+ | Relational database storage |
+| **PostgreSQL Database** | `5432` | TCP | PostgreSQL 15+ | Relational database storage (SQLite3 auto-fallback) |
 | **AI Inference (RAG)** | `11434` / HTTPS | TCP / HTTP(S) | Ollama / Gemini API | Vector embeddings (`nomic-embed-text` / `gemini-embedding-001`) & LLM |
+
+### 7.1 Registered Background Celery Tasks & WebSocket Channels
+
+**17 Application Celery Tasks (`edumi_core/celery.py`):**
+- `accounts.tasks`: `bulk_import_users_task`, `check_and_deliver_scheduled_announcements`, `cleanup_expired_otps_task`, `send_bulk_emails_async_task`, `send_email_async_task`
+- `attendance.tasks`: `process_face_registration`
+- `cameras.tasks`: `process_recording_task`
+- `meetings.tasks`: `check_expired_meetings_task`, `generate_meeting_summary`, `process_study_material_rag`
+- `video_editing.tasks`: `cleanup_stale_temp_uploads`, `export_video_task`, `extract_metadata_and_proxies_task`, `generate_filmstrip_task`, `generate_hls_proxy`, `generate_waveform_task`
+- `videos.tasks`: `process_video`
+- `monitoring.celery_health`: `check_worker_health` *(Beat schedule: every 5 minutes)*
+
+**7 WebSocket Routes (`edumi_core/asgi.py`):**
+- `livekit-proxy/...` → `LiveKitProxyConsumer`
+- `ws/meeting/<meeting_code>/` → `meetings.consumers`
+- `ws/attendance/<meeting_code>/` → `attendance.consumers`
+- `ws/face-tracking/<meeting_code>/` → `attendance.face_tracking_consumer`
+- `ws/notifications/` → `accounts.consumers`
+- `ws/audio/<camera_id>/` → `cameras.consumers`
 
 ---
 
@@ -795,8 +818,14 @@ LIVEKIT_URL=http://localhost:7880
 LIVEKIT_API_KEY=devkey
 LIVEKIT_API_SECRET=secret
 
+# Camera Service Gateway
+CAMERA_SERVICE_PORT=8008
+CAMERA_SERVICE_URL=http://127.0.0.1:8008
+CAMERA_SERVICE_SECRET=your-32-char-camera-service-secret
+
 # Biometric & Encryption
 FACE_ENCRYPTION_KEY=your-fernet-key-here
+FACE_MATCH_THRESHOLD=0.50
 ```
 
 #### 3. Run Database Migrations

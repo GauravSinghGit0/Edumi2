@@ -239,7 +239,7 @@ def conversation_detail(request, conversation_id):
     return render(request, 'accounts/messaging/inbox.html', {
         'conversation': conversation,
         'other_user': other_user,
-        'messages': messages_list,
+        'chat_messages': messages_list,
         **sidebar_ctx,
     })
 

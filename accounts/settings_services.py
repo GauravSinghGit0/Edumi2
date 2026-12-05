@@ -19,7 +19,7 @@ DEFAULT_SETTINGS = {
         'contact_email': 'admin@edumi.edu',
         'support_phone': '+1 (800) 555-0199',
         'institution_address': '100 Innovation Boulevard, Tech Campus, CA 94016',
-        'logo_url': '/static/images/logo.png',
+        'logo_url': '/static/images/logo.svg',
     },
     'academic': {
         'semesters': [

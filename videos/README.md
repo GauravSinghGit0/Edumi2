@@ -1,45 +1,64 @@
-# 📹 Videos Module & Lecture Library
+[← Back to Main EduMi README](../README.md) · [Video Editing Studio](../video_editing/README.md) · [Common Compression](../common/README.md)
 
-<details open>
-<summary><b>1. Core Purpose</b></summary>
-The `videos` app handles the ingestion, storage, processing, thumbnail generation, and progressive streaming of recorded academic sessions and supplementary video materials.
-</details>
+# 📹 Videos Module (`videos/`) — On-Demand Lecture Catalog & Access-Hardened HLS Streaming
 
-<details open>
-<summary><b>2. Thumbnail & Compression Pipeline</b></summary>
+> **Package Role:** Manages uploaded lecture videos, multi-bitrate renditions (`VideoQuality`), 10-second chunks (`VideoChunk`), WebP thumbnail extraction, access-hardened HLS playlists/segments, and HTTP 206 partial-range streaming.
 
-### Modern WebP Thumbnailing
-In `videos/views/utils.py`:
-- `extract_thumbnail(video_path, output_path)` delegates to `EduMiCompressionService.generate_video_thumbnail_webp()`.
-- Captures video frames at 1.0s, resizes to 480x270, and encodes to `.webp` at `quality=80`.
-- Generates 15-25 KB thumbnails (vs 80-120 KB JPEG), decreasing lecture catalog payload weight by **~40%**.
-</details>
+---
 
-<details>
-<summary><b>3. Rationale & Architecture</b></summary>
-Decoupled from live meetings to strictly handle the lifecycle of at-rest video files. It utilizes chunked uploading to support massive files (multi-gigabytes) over unstable connections, and relies on Celery for heavy transcoding tasks, ensuring the web server remains unblocked.
-</details>
+## 📖 1. Beginner Overview: What Does `videos/` Do?
 
-<details>
-<summary><b>4. Usage Instructions</b></summary>
+While `meetings/` handles live classes and `video_editing/` handles non-destructive editing, `videos/` is the on-demand lecture delivery library:
+1. **Ingestion & Processing:** Instructors upload lectures (`/videos/upload/`). Celery task `videos.tasks.process_video` transcodes adaptive qualities (`1080p`, `720p`, `480p`, `360p`), generates HLS playlists (`.m3u8` + segments), and extracts a `.webp` thumbnail via `EduMiCompressionService.generate_video_thumbnail_webp()`.
+2. **Access-Hardened Streaming:** Every HLS master playlist, quality variant playlist, segment (`.ts`/`.m4s`/`.mp4`), and `VideoChunk` endpoint verifies `@login_required`, `_can_access_video(request.user, video)`, `ALLOWED_QUALITIES`, and `safe_join` path containment.
+3. **Instant Seeking:** Supports HTTP 206 byte-range streaming so students can scrub through long lectures without downloading the entire file.
 
-- **Uploading**: Users go to the Upload interface. Large files are broken into chunks in the browser and reassembled on the server.
-- **Playback**: Users navigate to the video detail page. The backend serves the video via streaming HTTP range responses (`StreamingHttpResponse`) to support instant scrub seeking and buffer management.
-</details>
+---
 
-<details>
-<summary><b>5. System Integrations</b></summary>
-- **Video Editing**: Integrates closely with `video_editing` for post-processing and timeline compilation.
-- **Common App**: Uses `EduMiCompressionService` for WebP video thumbnail extraction.
-- **Storage**: Reads and writes to `database/media/videos/`.
-</details>
+## 🗄️ 2. Database Models (3 Models)
 
-<details>
-<summary><b>6. Key Files Breakdown</b></summary>
+| Model | Table | Key Fields & Purpose |
+|---|---|---|
+| **`Video`** | `videos_video` | `title`, `description`, `original_file` (`validate_video_file`), `thumbnail` (`validate_image_file`, WebP), `file_size`, `duration_seconds`, `mime_type`, `views_count`, `likes_count`, `uploaded_by`, `is_processed`, `is_chunked`, `hls_master_playlist`. |
+| **`VideoQuality`** | `videos_videoquality` | `video` FK, `quality` (`1080p`/`720p`/`480p`/`360p`), `file`, `hls_playlist`, `codec` (default `h265`), `bitrate`, `file_size`. |
+| **`VideoChunk`** | `videos_videochunk` | `quality` FK, `chunk_number`, `start_time`, `end_time`, `file`, `file_size` (`unique_together = ('quality', 'chunk_number')`). |
 
-- `models.py`: Defines the `Video` model which tracks file paths, processing status, and metadata.
-- `views/core_views.py`: Handles the standard HTTP request/response cycle for viewing and managing videos.
-- `views/streaming_views.py`: Contains the logic for HTTP range requests, allowing users to scrub through large videos without downloading the entire file.
-- `views/utils.py`: Contains helper functions including `extract_thumbnail()` powered by `EduMiCompressionService`.
-- `views/__init__.py`: Package entrypoint exposing clean imports from `views/`.
-</details>
+---
+
+## 🌐 3. URL Endpoints (`videos/urls.py`, mounted under `/videos/`)
+
+| Route | View | Purpose |
+|---|---|---|
+| `/videos/` | `video_list` | Browse available lecture videos |
+| `/videos/upload/` | `upload_video` | Upload new lecture video & trigger `process_video` |
+| `/videos/<video_id>/` | `video_detail` | Video player page with adaptive quality/HLS |
+| `/videos/<video_id>/edit/` & `delete/` | `edit_video`, `delete_video` | Owner/admin metadata update & deletion |
+| `/videos/<video_id>/hls/master.m3u8` | `stream_hls_master` | Authenticated HLS master playlist |
+| `/videos/<video_id>/hls/<quality_name>/playlist.m3u8` | `stream_hls_variant` | Authenticated quality variant playlist |
+| `/videos/<video_id>/hls/<quality_name>/<segment_name>` | `stream_hls_segment` | Safe-joined HLS segment delivery |
+| `/videos/quality/<quality_id>/stream/` | `stream_quality_video` | HTTP 206 range-streamed quality MP4 |
+| `/videos/quality/<quality_id>/chunk/<chunk_number>/` | `stream_video_chunk` | Individual 10-second chunk stream |
+| `/videos/like/<video_id>/` | `like_video` | Toggle/increment video likes |
+
+---
+
+## 📂 4. Key Files Breakdown
+
+| File | Responsibility |
+|---|---|
+| [`models.py`](models.py) | `Video`, `VideoQuality`, `VideoChunk` with `common.validators` upload validation. |
+| [`tasks.py`](tasks.py) | `@shared_task process_video(video_id)` calling `process_video_sync`. |
+| [`views/core_views.py`](views/core_views.py) | Catalog, upload, detail, edit, delete, and likes views. |
+| [`views/streaming_views.py`](views/streaming_views.py) | Access-hardened HLS master/variant/segment delivery, range streaming, and `_can_access_video`. |
+| [`views/utils.py`](views/utils.py) | `extract_thumbnail()` (WebP via `EduMiCompressionService`) and `process_video_sync()`. |
+| [`urls.py`](urls.py), [`admin.py`](admin.py), [`tests.py`](tests.py) | URL routing, Django Admin, and security/streaming tests. |
+
+---
+
+## 🧑‍💻 5. Developer Guide
+
+- **Running Video Tests:**
+  ```bash
+  python manage.py test videos
+  ```
+- **Related Docs:** [`video_editing/README.md`](../video_editing/README.md) · [`common/README.md`](../common/README.md)

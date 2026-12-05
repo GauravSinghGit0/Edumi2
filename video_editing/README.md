@@ -1,115 +1,87 @@
-# 🎬 Video Editing Module & Rendering Suite
+[← Back to Main EduMi README](../README.md) · [Videos Module](../videos/README.md) · [Common Compression](../common/README.md)
 
-<details open>
-<summary><b>1. Core Purpose</b></summary>
-The `video_editing` app is an industry-grade, Canva- and CapCut-style non-destructive in-browser video editor and rendering suite for EduMi. It enables educators and students to create multi-track video projects, perform real-time canvas previewing, edit audio waveforms, apply dynamic text/image overlays, and compile finalized videos via asynchronous Celery/FFmpeg pipelines with web-optimized progressive streaming.
-</details>
+# 🎬 Video Editing Module (`video_editing/`) — Non-Destructive Multi-Track NLE Studio
 
-<details open>
-<summary><b>2. Rationale & Architecture</b></summary>
-Designed as a full multi-track non-destructive timeline engine (Video Track, Audio Track, Text Overlay Track). Timeline state is stored as a structured JSON document (`timeline_state`), completely decoupling the real-time browser timeline scrubbing and editing experience from heavy backend rendering:
-- **Zero Raw File Alteration:** Original video and audio files remain untouched in storage; all cuts, splits, speed changes, volume shifts, and text overlays are recorded in the JSON state.
-- **Asynchronous FFmpeg Compilation:** When the user clicks "Export", Celery background workers compile the JSON timeline into a single-pass complex FFmpeg filtergraph (`timeline_compiler.py`) with zero thread blocking on the web server.
-</details>
+> **Package Role:** Canva/CapCut-inspired in-browser non-destructive video editor and Celery/FFmpeg rendering studio featuring `UnifiedMediaUploader`, 5 MB chunked parallel uploads, sub-10s 360p ultrafast proxies, HLS proxies, 8 kHz PCM waveforms, WebP filmstrips, multi-track timeline JSON (`timeline_state`), and `-movflags +faststart` exports.
 
-<details open>
-<summary><b>3. Unified Media Uploader & Chunked Ingestion</b></summary>
+---
 
-### Modular `UnifiedMediaUploader` (`static/video_editing/js/app.js`)
-Replaces fragmented, type-specific upload scripts with a single, modular, industry-grade upload architecture across all media formats:
-- **Multi-Type Support:** Handles `video/*`, `audio/*`, and `image/*` transparently through a unified programmatic API:
-  ```javascript
-  UnifiedMediaUploader.openPicker({ accept: "video/*,image/*", autoInsert: true, targetTrack: "video" });
-  UnifiedMediaUploader.uploadFiles(files, options);
+## 📖 1. Beginner Overview: How the Video Studio Works
+
+1. **Zero-Destruction Editing:** Source clips (`original_file`, `ProjectAsset`) are never overwritten. Every trim, split, speed change, volume adjustment, background audio clip, and text overlay is saved in `VideoProject.timeline_state` (JSON) and logged in `EditOperation`.
+2. **Modular Frontend & Backend:**
+   - **Backend (`video_editing/views/`):** Split cleanly into `project_views.py`, `asset_views.py`, `timeline_views.py`, `export_views.py`, and `utils.py`.
+   - **Frontend (`static/js/video_editing/modules/`):** Modular ES modules (`media_uploader.js`, `editor_state.js`, `timeline_engine.js`, `clips_manager.js`, `audio_engine.js`, `player_controller.js`, `text_overlay.js`) + `project_detail.js` and `app.js`.
+3. **Instant Scrubbing Without Browser Lag:** Upon upload, background Celery tasks generate a **360p ultrafast proxy** (`<10s`, `95 ms` seek latency), **8 kHz mono PCM waveform peaks**, and **WebP filmstrip sprites** (`<1.2s`).
+4. **FFmpeg Filtergraph Export (`timeline_compiler.py`):** Compiles the JSON timeline into a single-pass FFmpeg filtergraph (`scale`, `pad`, `setpts`, synthetic silent audio `anullsrc`, `amix`, `drawtext`) with `-movflags +faststart`, and supports 1-click `publish_to_lecture` directly into `videos.Video`.
+
+---
+
+## 🗄️ 2. Database Models (3 Models)
+
+| Model | Table | Key Fields & Purpose |
+|---|---|---|
+| **`VideoProject`** | `video_editing_videoproject` | `owner`, `title`, `original_file`, `current_file` (latest rendered export), `duration_seconds`, `width`, `height`, `has_audio`, `trim_start`, `trim_end`, `status` (`ready`/`processing`/`error`), `proxy_status` (`none`/`pending`/`processing`/`completed`/`failed`), `proxy_url`, `current_export_id`, `export_version`, `timeline_version`, `timeline_state` (JSON). |
+| **`ProjectAsset`** | `video_editing_projectasset` | Multi-clip assets (`project`, `asset_type` [video/audio/image], `file`, `filename`, `title`, `duration_seconds`). |
+| **`EditOperation`** | `video_editing_editoperation` | Operation history (`project`, `operation_type`, `description`, `active`, `video_file`, `resource_file`, `parameters`, `trim_start`, `trim_end`). |
+
+---
+
+## ⚡ 3. Asynchronous Celery Tasks (`video_editing/tasks.py`)
+
+All tasks use `dispatch_async()` (Celery `.delay()` with automatic daemon-thread fallback if broker is unavailable):
+
+| Task | Purpose |
+|---|---|
+| `extract_metadata_and_proxies_task(project_id)` | Probes duration/resolution/audio via FFprobe and initializes `timeline_state` + 360p proxy |
+| `generate_hls_proxy(project_id)` | Builds 360p ultrafast HLS segments for multi-hour timeline streaming |
+| `generate_filmstrip_task(project_id)` | Extracts 24 evenly spaced WebP scrubbing thumbnails |
+| `generate_waveform_task(project_id)` | Extracts normalized 8 kHz mono PCM peak JSON for waveform rendering |
+| `export_video_task(project_id, timeline_json)` | Executes `compile_timeline_to_ffmpeg()` and updates `current_file` |
+| `cleanup_stale_temp_uploads()` | Cleans orphaned incomplete chunked upload temp directories |
+
+---
+
+## 🌐 4. Complete REST / AJAX Endpoints (`video_editing/urls.py`, under `/video-editing/`)
+
+| Endpoint | View | Purpose |
+|---|---|---|
+| `/video-editing/` | `project_list` | Projects dashboard |
+| `/video-editing/chunked-upload/` | `chunked_upload_view` | Parallel 5 MB chunked upload & atomic reassembly (`>10 MB`) |
+| `/video-editing/project/<pk>/` | `project_detail` | Main Canva/CapCut NLE workbench |
+| `/video-editing/project/<pk>/proxy-status/` | `proxy_status_view` | Poll 360p proxy readiness |
+| `/video-editing/project/<pk>/filmstrip/` | `project_filmstrip` | Fetch WebP filmstrip URLs (`filmstrip/<filename>` serves frames) |
+| `/video-editing/project/<pk>/waveform/` | `project_waveform` | Fetch 8 kHz PCM audio peak array |
+| `/video-editing/project/<pk>/save-timeline/` | `save_timeline` | Auto-save `timeline_state` JSON |
+| `/video-editing/project/<pk>/export/` | `export_project` | Dispatch `export_video_task` FFmpeg render |
+| `/video-editing/project/<pk>/publish/` | `publish_to_lecture` | Publish rendered lecture to `videos` catalog |
+| `/video-editing/project/<pk>/download/` & `download/mkv/` | `project_download`, `project_download_mkv` | Download rendered MP4 or MKV |
+| `/video-editing/project/<pk>/status/` & `rename/` & `delete/` | `project_status`, `project_rename`, `project_delete` | Status polling, in-place rename, project delete |
+| `/video-editing/project/<pk>/upload-asset/` & `upload-audio/` | `upload_asset`, `upload_audio_temp` | Standard AJAX asset upload ($\le 10$ MB) & audio upload |
+| `/video-editing/project/<pk>/asset/<asset_id>/delete/` & `rename/` | `delete_asset`, `rename_asset` | Asset deletion and renaming |
+| `/video-editing/project/<pk>/trim/`, `text/`, `background-audio/`, `speed/`, `split/`, `reset/` | `op_trim`, `op_text`, `op_bg_audio`, `op_speed`, `op_split`, `op_reset` | Individual non-destructive / server edit operations |
+| `/video-editing/media-ranges/<path:path>` | `serve_media_ranges` | Owner-scoped HTTP 206 media range proxy |
+
+---
+
+## 📂 5. Key Files Breakdown
+
+| File | Responsibility |
+|---|---|
+| [`models.py`](models.py) & [`forms.py`](forms.py) | `VideoProject`, `ProjectAsset`, `EditOperation`, dirty-edit tracking (`has_unexported_edits`), and upload forms. |
+| [`timeline_compiler.py`](timeline_compiler.py) | Translates `timeline_state` JSON into multi-input FFmpeg filtergraphs with `-movflags +faststart`. |
+| [`ffmpeg_utils.py`](ffmpeg_utils.py) | FFmpeg/FFprobe metadata probing and filter utilities. |
+| [`tasks.py`](tasks.py) | Asynchronous Celery tasks + thread fallback dispatcher. |
+| `views/` (`project_views.py`, `asset_views.py`, `timeline_views.py`, `export_views.py`, `utils.py`) | Modular REST/AJAX view handlers. |
+| `static/js/video_editing/modules/` & `static/css/video_editing/modules/` | Modular JS timeline/audio/uploader engines and studio stylesheets. |
+
+---
+
+## 🧑‍💻 6. Developer Guide
+
+- **Security Note (`media-ranges`):** `serve_media_ranges` enforces path containment and project ownership (`owner_id`) so users cannot traverse into private `assignments/` or `face_profiles/` files.
+- **Running Video Editing Tests:**
+  ```bash
+  python manage.py test video_editing
   ```
-- **Pre-Upload Validation:** Validates file size limits (2GB video, 100MB audio, 50MB image) and file extensions before dispatching HTTP payloads.
-- **Client-Side Duration Extraction:** Utilizes temporary HTML5 `<video>` and `<audio>` elements to extract accurate media duration in the browser before upload, avoiding server-side probe delays.
-- **Dual Ingestion Paths with Zero Page Reloads:**
-  - **Standard Upload ($\le 10\text{ MB}$):** Dispatched via asynchronous `multipart/form-data` POST to `/video-editing/project/<id>/upload-asset/`. The DOM updates dynamically without reloading the page.
-  - **Chunked Upload ($> 10\text{ MB}$):** Automatically sliced into 5MB byte chunks using `Blob.slice()` and streamed to `/video-editing/chunked-upload/`. The server reassembles chunks atomically and verifies file integrity via FFprobe.
-
-```
-[User File Selection / Drag & Drop]
-               │
-               ▼
-   [UnifiedMediaUploader]
-   ├─ Type & Size Validation
-   ├─ Client-Side Duration Extraction (HTML5 Audio/Video)
-   │
-   ├─── Size <= 10MB ────────> POST /upload-asset/ (Multipart AJAX)
-   │                                  │
-   └─── Size > 10MB ─────────> Parallel 5MB Chunks -> /chunked-upload/
-                                      │
-                                      ▼
-                        [Server: Atomic Reassembly & Probe]
-                                      │
-                                      ▼
-                        [JSON Response + DOM Card Append]
-                        (Zero Full-Page Reloads!)
-```
-</details>
-
-<details open>
-<summary><b>4. High-Performance Proxy & Multi-Track Timeline Engine</b></summary>
-
-### 1. Sub-10s 360p Ultrafast Proxy Generation
-- Handled by `video_editing/tasks.py` and `EduMiCompressionService.generate_editor_proxy()`.
-- Encodes a lightweight working copy at `scale=-2:360`, `libx264`, `preset=ultrafast`, and `crf=28` with tight keyframe distance (`g=15`).
-- **Impact:** Generates in **under 10 seconds** (vs 120+ seconds for standard presets) and yields an average seek latency of **95 ms** in HTML5 video elements, completely eliminating browser freeze during playhead scrubbing.
-
-### 2. Multi-Track Timeline Lanes & Quick Actions
-- **Video Track (`#video-track-row`):** Displays video and image clip blocks with visual filmstrip thumbnail strips, draggable trim handles, and speed badges (`1.5x`, `2x`).
-- **Audio Track (`#audio-track-row`):** Displays audio clip blocks with real-time SVG waveform visualizations, clip volume adjustments, and linked vs. separated audio modes:
-  - *Linked Mode (Canva Style):* Video and audio move and cut together synchronously.
-  - *Separated Mode (CapCut Style):* Audio is decoupled into an independent track, allowing independent sliding and trimming.
-- **Text Track (`#text-track-row`):** Displays text overlay blocks with timestamps, live sidebar inspection, and on-stage repositioning.
-- All three tracks remain persistently visible (`display: flex`) with inline `+ Add Clip`, `+ Add Audio`, and `+ Add Text` action buttons.
-
-### 3. Web-Optimized FastStart Timeline Compilation
-- Handled by `timeline_compiler.py`.
-- Synthesizes video filters (`scale`, `pad`, `setpts`), audio mixing (`amix`, `adelay`, `volume`), and text overlays (`drawtext`) into a single-pass FFmpeg command.
-- Applies `-movflags +faststart` to relocate the `moov` header atom to the front of the MP4 container, enabling instant web playback without waiting for full video download.
-
-### 4. Dual-Export Archival Pipeline
-- Generates:
-  - **Web Stream Master:** H.264 / AAC at CRF 23 with `faststart` for zero-delay student streaming.
-  - **Cold Archive Master:** H.265 / HEVC at CRF 26 with 45–55% smaller file size for on-premise storage.
-</details>
-
-<details>
-<summary><b>5. Client Runtime Hardening & Cache Management</b></summary>
-
-- **Strict-Mode Scope Safety:** All variables and elements (such as `assetFileInput`, `selectedOverlayIndex`, and filmstrip keys) are declared with explicit lexical scoping, preventing strict-mode `ReferenceError` crashes.
-- **Temporal Dead Zone (TDZ) Elimination:** Thumbnail generators and time mapping routines are ordered to prevent referencing variables before initialization.
-- **Cache Busting (`?v=3.1`):** Script references in `project_detail.html` include version query strings (`project_detail.js?v=3.1`, `app.js?v=3.1`) to guarantee returning browsers execute the newest code bundle.
-</details>
-
-<details>
-<summary><b>6. Complete REST / AJAX API Endpoints</b></summary>
-
-| Endpoint | Method | Payload / Params | Description |
-|---|---|---|---|
-| `/video-editing/` | `GET` | — | Video projects dashboard and recent edits list. |
-| `/video-editing/project/<id>/` | `GET` | — | Main Canva/CapCut video editor workbench. |
-| `/video-editing/project/<id>/upload-asset/` | `POST` | `multipart/form-data` (`file`) | Unified asynchronous asset upload ($\le 10\text{ MB}$). Returns modern JSON. |
-| `/video-editing/chunked-upload/` | `POST` | `chunk`, `upload_id`, `chunk_index`, `total_chunks` | Chunked parallel stream upload for files $> 10\text{ MB}$. |
-| `/video-editing/project/<id>/save-timeline/` | `POST` | JSON (`timelineState`) | Auto-saves timeline state JSON without page reload. |
-| `/video-editing/project/<id>/export-timeline/` | `POST` | JSON (`timelineState`) | Triggers Celery background FFmpeg filtergraph render. |
-| `/video-editing/project/<id>/proxy-status/` | `GET` | — | Polls 360p ultrafast proxy generation status. |
-| `/video-editing/project/<id>/waveform/` | `GET` | — | Fetches normalized 8 kHz PCM audio peak array JSON. |
-| `/video-editing/project/<id>/filmstrip/` | `GET` | — | Fetches WebP filmstrip thumbnail sprite URLs. |
-| `/video-editing/project/<id>/rename/` | `POST` | JSON (`title`) | In-place editable project name with debounced auto-save. |
-</details>
-
-<details>
-<summary><b>7. Key Files Breakdown</b></summary>
-
-- `models.py`: Defines `VideoProject` (holding `timeline_state` JSON and proxy files), `ProjectAsset`, and `VideoOperation` history entries.
-- `timeline_compiler.py`: Compiles multi-track JSON timeline states into complex FFmpeg filtergraphs with `-movflags +faststart`.
-- `ffmpeg_utils.py`: Low-level utilities for video rotation, grayscale filters, trimming, resizing, and probe metadata extraction.
-- `tasks.py`: Asynchronous Celery tasks for proxy rendering and final timeline exports.
-- `views.py`: API endpoints for project detail rendering, JSON timeline state auto-saving (`save_timeline`), chunked uploads, asset uploads, and export dispatch.
-- `static/video_editing/js/app.js`: Main client controller: `UnifiedMediaUploader`, dual-time coordinate engine, magnetic snapping, multi-track timeline DOM rendering, and playhead synchronization.
-- `static/video_editing/js/project_detail.js`: Workbench bootstrap, global state hydration (`REEL_*`), proxy fallback handling, and in-place project renaming.
-- `templates/video_editing/project_detail.html`: HTML layout housing the HTML5 video preview stage, Canva-style tool drawer, and CapCut-style visual timeline panel.
-</details>
+- **Related Docs:** [`videos/README.md`](../videos/README.md) · [`common/README.md`](../common/README.md)

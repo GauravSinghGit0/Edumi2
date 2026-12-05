@@ -8,7 +8,7 @@ from .auth_views import (
 )
 from .profile_views import profile_view, edit_profile, directory, search_users
 from .admin_views import (
-    admin_panel, user_management, admin_edit_user, delete_user, architecture_view,
+    admin_panel, user_management, admin_edit_user, delete_user,
     admin_user_detail, admin_toggle_user_active, admin_teacher_detail,
     admin_create_user, admin_create_classroom, admin_schedule_meeting,
     admin_approve_student, admin_reject_student, admin_export_users_csv,

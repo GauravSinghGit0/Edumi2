@@ -1,57 +1,100 @@
-# 📸 Attendance Module & Facial Biometrics
+[← Back to Main EduMi README](../README.md) · [Meetings Module](../meetings/README.md) · [System Architecture](../docs/SYSTEM_ARCHITECTURE.md)
 
-<details open>
-<summary><b>1. Core Purpose</b></summary>
-The `attendance` app manages both manual and automated presence tracking for EduMi. It is powered by high-speed facial recognition and engagement tracking algorithms to ensure academic integrity during live virtual sessions and physical classrooms.
-</details>
+# 📸 Attendance Module (`attendance/`) — AI Facial Biometrics & Engagement Telemetry
 
-<details open>
-<summary><b>2. Rationale & Architecture</b></summary>
-Separated from `meetings` to encapsulate computationally intensive computer vision pipelines (face detection, 128-D vector extraction, and distance calculations). It acts as the institution's immutable "source of truth" for academic records:
-- **Zero Raw Photo Retention:** When students register their face, the image is held temporarily in RAM solely for 128D extraction and then immediately destroyed. No raw facial image files are ever stored on disk.
-- **Biometric Encryption at Rest:** Extracted 128-d vectors are serialized and encrypted using Fernet (`AES-128-CBC` with `HMAC-SHA256` integrity signatures). Even in the event of a database compromise, zero recognizable facial photographs can be reconstructed.
-- **Asynchronous Aggregation:** Asynchronous Celery workers compile student session logs into daily attendance aggregates without blocking web request event loops.
-</details>
+> **Package Role:** Automated, privacy-first facial biometric registration & verification using Apache 2.0 OpenCV ONNX models (`YuNet` + `SFace`), anti-spoofing liveness checks, Fernet-encrypted 128-D embeddings, class schedules, engagement emotion telemetry, and attendance reporting.
 
-<details open>
-<summary><b>3. Biometric Verification & Matching Mathematics</b></summary>
+---
 
-### OpenCV Model Zoo Apache 2.0 AI Stack
-1. **Face Detection (`YuNet` ONNX):** `face_detection_yunet_2023mar.onnx` detects face bounding boxes and 5 facial landmarks (eyes, nose, mouth corners) in sub-15ms on CPU.
-2. **Feature Extraction (`SFace` ONNX):** `face_recognition_sface_2021dec.onnx` maps facial landmarks into a normalized 128-dimensional unit hypersphere vector $\vec{v} \in \mathbb{R}^{128}$ where $\|\vec{v}\|_2 = 1.0$.
-3. **Dual Metric Verification:**
-   - **Cosine Similarity:**
-     $$\text{Sim}(\vec{u}, \vec{v}) = \sum_{i=1}^{128} u_i v_i \ge 0.363 \quad (\text{Official SFace Match Threshold})$$
-   - **Euclidean Distance:**
-     $$d(\vec{u}, \vec{v}) = \sqrt{\sum_{i=1}^{128} (u_i - v_i)^2} \le 0.55 \quad (\text{Max Distance Threshold})$$
-4. **Anti-Spoofing & Liveness:**
-   - `MiniFASNetV2.onnx` neural network analyzes skin texture variance and light reflection to differentiate real human faces from 2D photos, tablets, and screen replays.
-   - Client-side `face-api.js` guidance directs students to align their face within an elliptical guide before capturing verification frames.
-</details>
+## 📖 1. Beginner Overview: How Biometric Attendance Works
 
-<details>
-<summary><b>4. Usage Instructions</b></summary>
+1. **One-Time Student Registration (`/attendance/face/setup/`):**
+   - Student aligns their face using client-side `face-api.js` or uploads a clear photo.
+   - `face_service.py` runs **YuNet** detection, checks registration quality (minimum `50×50` px face, lighting, no mask, no glasses, plain background), and extracts a **128-D SFace** unit vector.
+   - The vector + SHA-256 checksum are encrypted with **Fernet (`AES-128-CBC` + `HMAC-SHA256`)** via `encryption_service.py` and stored in `StudentFaceProfile`.
+2. **Pre-Join Classroom Verification (`/meetings/verify-prejoin/`):**
+   - Before entering a live WebRTC meeting, the browser captures live frames.
+   - Server verifies liveness (ROI grayscale variance $\ge 4.0$ and multi-frame motion differential $\ge 1.0$), decrypts the stored 128-D vector, and matches via Cosine Similarity ($\ge 0.363$) / normalized distance ($\le \text{FACE\_MATCH\_THRESHOLD}$).
+   - Logs an `AttendanceRecord` (`PRESENT` / `LATE`) and an audit entry in `FaceRecognitionLog`.
+3. **Continuous Engagement Telemetry:**
+   - During live meetings, `ws/face-tracking/<meeting_code>/` (`face_tracking_consumer.py`) analyzes 5-point YuNet landmarks via `engagement_service.py` (or offloads frames to `face_worker.py` via Redis when `FeatureFlags.USE_ASYNC_FACE_TRACKING` is enabled) to build `StudentEngagementSnapshot` and `EngagementReport`.
 
-- **Student Setup:** Students visit their profile, navigate to "Face Setup", and complete the live camera registration.
-- **Teacher View:** Teachers access `/attendance/classroom/<id>/` to view real-time presence data, attendance percentages, and export CSV/PDF reports.
-- **Admin Governance:** Configure schedule restrictions and custom threshold strictness via `AttendanceSettings`.
-</details>
+---
 
-<details>
-<summary><b>5. System Integrations</b></summary>
+## 🗄️ 2. Database Models (8 Models)
 
-- **Meetings App:** Verifies student identity before granting virtual classroom entry and tracks active connection duration.
-- **Cameras App:** Smart classroom cameras can forward snapshot frames to verify physical classroom presence.
-- **Common App:** Uses Fernet encryption fields and shared telemetry.
-- **Celery:** Offloads attendance report generation and historical aggregation tasks to background workers.
-</details>
+| Model | Table | Key Fields & Purpose |
+|---|---|---|
+| **`StudentFaceProfile`** | `attendance_studentfaceprofile` | `student` (1:1), `face_embedding_encrypted` (Fernet blob), `embedding_checksum` (SHA-256), `face_photo` (optional legacy/async upload), `is_active`, `face_quality_score`, `registration_ip`, `consent_version`, `consent_at`, `enrolled_at`, `needs_reenroll`, `last_verified_at`. |
+| **`ClassSchedule`** | `attendance_classschedule` | Recurring timetable (`classroom` FK → `academics.Classroom`, `day_of_week`, `start_time`, `end_time`, `is_active`, `created_by`). |
+| **`AttendanceRecord`** | `attendance_attendancerecord` | Verified daily/session ledger (`student`, `meeting`, `classroom`, `date`, `status`, `verification_method`, `face_match_confidence`, `face_verified_at`, `marked_present_at`, `overridden_by`, `override_reason`). |
+| **`FaceRecognitionLog`** | `attendance_facerecognitionlog` | Audit trail (`student`, `meeting`, `event_type`, `confidence_score`, `timestamp`). |
+| **`AttendanceSettings`** | `attendance_attendancesettings` | Per-classroom rules (`classroom`, `face_recognition_enabled`, `match_similarity`, `confidence_threshold`, `presence_duration_seconds`, `late_threshold_minutes`, `recognition_interval_seconds`, `enforce_schedule`). |
+| **`EngagementReport`** | `attendance_engagementreport` | Post-lecture summary (`meeting`, `classroom`, `teacher`, `generated_at`, `student_data` JSON, `class_engagement_score`). |
+| **`FaceResetRequest`** | `attendance_faceresetrequest` | Student request to reset/re-enroll face (`student`, `subject`, `reason`, `status`, `admin_note`, `reviewed_by`, `reviewed_at`). |
+| **`StudentEngagementSnapshot`** | `attendance_studentengagementsnapshot` | Time-series attention state (`meeting`, `student`, `timestamp`, `emotion`, `confidence`, `face_visible`). |
 
-<details>
-<summary><b>6. Key Files Breakdown</b></summary>
+---
 
-- `models.py`: Contains `StudentFaceProfile` (encrypted face encodings), `AttendanceRecord`, `AttendanceSettings`, and `StudentEngagementSnapshot`.
-- `face_service.py`: Core OpenCV DNN logic for YuNet detection, SFace 128-d vector extraction, and cosine/Euclidean distance matching.
-- `encryption_service.py`: Transparent Fernet symmetric authenticated encryption (`AES-128-CBC` + `HMAC-SHA256`) for biometric vectors.
-- `tasks.py`: Celery tasks for calculating daily attendance aggregates from raw event logs.
-- `face_tracking_consumer.py`: WebSocket endpoint for receiving real-time face detection coordinates from client camera feeds.
-</details>
+## 🧠 3. Biometric AI Pipeline & Mathematics (`face_service.py`)
+
+### OpenCV Model Zoo ONNX Stack (Stored in `models/`)
+- **Detector:** `face_detection_yunet_2023mar.onnx` (and quantized `int8` variant) — input `320×320`, `score_threshold=0.6`, `nms_threshold=0.3`.
+- **Recognizer:** `face_recognition_sface_2021dec.onnx` (and quantized `int8` variant) — extracts normalized 128-D feature vector.
+- **Anti-Spoofing Model:** `2.7_80x80_MiniFASNetV2.onnx` staged in `models/` alongside ROI variance (`MIN_LIVENESS_VARIANCE = 4.0`) and multi-frame motion differential (`MIN_MOTION_DIFF = 1.0`).
+- **Haar Fallback (`opencv_pseudo`):** Used only in `DEBUG` / `ALLOW_PSEUDO_FACE` testing when ONNX models are absent; strictly blocked for production registration.
+
+### Similarity & Match Thresholds
+- **Cosine Similarity:**
+  $$\mathcal{S}_{\cos}(\vec{u}, \vec{v}) = \frac{\vec{u} \cdot \vec{v}}{\|\vec{u}\|_2 \|\vec{v}\|_2} \ge 0.363 \quad (\text{Official SFace Threshold})$$
+- **Normalized Distance:** $\text{distance} = 1.0 - \mathcal{S}_{\cos}$
+- **Match Accepted When:** `distance <= threshold` (default `FACE_MATCH_THRESHOLD = 0.50` in `.env`, `0.55` fallback) **or** `sim >= 0.363 and distance <= 0.65`.
+
+---
+
+## ⚡ 4. WebSockets, Celery Tasks & Management Commands
+
+### WebSockets (`attendance/routing.py`)
+- `ws/attendance/<meeting_code>/` → `attendance.consumers` (live attendance status updates)
+- `ws/face-tracking/<meeting_code>/` → `attendance.face_tracking_consumer` (real-time landmark engagement telemetry; offloads to `face_worker.py` when `FeatureFlags.USE_ASYNC_FACE_TRACKING` is enabled)
+
+### Celery Tasks (`attendance/tasks.py`)
+- `process_face_registration(user_id, image_bytes, ip_address)` — asynchronous embedding extraction & encrypted persistence.
+
+### Management Commands (`attendance/management/commands/`)
+- `python manage.py cleanup_face_photos` — purges raw face image files on disk after verification/migration.
+- `python manage.py cleanup_engagement_logs` — prunes aged `StudentEngagementSnapshot` records.
+
+---
+
+## 🌐 5. URL Endpoints (`attendance/urls/`, mounted under `/attendance/`)
+
+| Group | File | Routes |
+|---|---|---|
+| **Face Setup** | `face_urls.py` | `face/setup/`, `face/upload/`, `face/capture/`, `face/detect/`, `face/status/`, `face/update-profile/` |
+| **Teacher & Rules** | `teacher_urls.py` | `my/`, `schedule/<classroom_id>/set/`, `settings/<classroom_id>/`, `override/<record_id>/` |
+| **Reports & API** | `report_urls.py` | `classroom/<classroom_id>/`, `classroom/<classroom_id>/daily/`, `classroom/<classroom_id>/student/<student_id>/`, `classroom/<classroom_id>/export/excel/`, `api/check-schedule/<meeting_code>/`, `engagement-report/<meeting_ident>/` |
+
+---
+
+## 📂 6. Key Files Breakdown
+
+| File | Responsibility |
+|---|---|
+| `face_service.py` | Thread-safe `FaceService` singleton (YuNet, SFace, lighting/mask/glasses/background checks, liveness, cosine/Euclidean matching). |
+| `encryption_service.py` | `FaceEncryptionService` wrapping Fernet encryption for `StudentFaceProfile`. |
+| `engagement_service.py` | `estimate_emotion_from_landmarks()` and meeting engagement aggregation. |
+| `face_worker.py` & `face_tracking_consumer.py` | Async Redis-backed frame worker & WebSocket consumer. |
+| `face_metrics.py`, `services.py`, `signals.py`, `forms.py` | Attendance analytics, business helpers, signal hooks, and forms. |
+| `views/` (`face_registration_views.py`, `teacher_views.py`, `report_views.py`) | Student registration, teacher overrides/schedules, and Excel/HTML reports. |
+
+---
+
+## 🧑‍💻 7. Developer Guide
+
+- **Generating `FACE_ENCRYPTION_KEY`:** Never change `FACE_ENCRYPTION_KEY` in production without migrating existing `StudentFaceProfile` rows, or previously enrolled students will fail decryption and need re-enrollment.
+- **Running Attendance Tests:**
+  ```bash
+  python manage.py test attendance
+  ```
+- **Related Docs:** [`meetings/README.md`](../meetings/README.md) · [`common/README.md`](../common/README.md)

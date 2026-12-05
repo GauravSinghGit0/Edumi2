@@ -1,36 +1,74 @@
-# 🧠 Streaming Service (`streaming_service`) — Camera & AI Microservice
+[← Back to Main EduMi README](../README.md) · [Cameras Module](../cameras/README.md) · [System Architecture](../docs/SYSTEM_ARCHITECTURE.md)
 
-<details open>
-<summary><b>1. Core Purpose</b></summary>
-The `streaming_service` is an independent AI processing and camera streaming microservice running on port `8008` (via Waitress). It consumes RTSP/MJPEG video streams, runs them through OpenCV YuNet + SFace neural models and head-counting algorithms, and calculates real-time room occupancy and attendance metrics.
-</details>
+# 🧠 Streaming Service (`streaming_service/`) — Isolated Daphne Camera & CV Gateway
 
-<details open>
-<summary><b>2. Rationale & Architecture</b></summary>
-Computer Vision operations (such as multi-face bounding box extraction and vector embeddings) are CPU-intensive. If executed inside the main Django application worker pool, they would block the ASGI event loop and cause WebSocket latency spikes. By decoupling this into a lightweight, standalone Waitress process communicating via internal HTTP with a shared `CAMERA_SERVICE_SECRET`, the service can scale independently and crash without bringing down the main academic portal.
-</details>
+> **Package Role:** Standalone **Daphne ASGI** microservice (default port `8008`) that isolates CPU-intensive OpenCV RTSP/mobile stream decoding, async MJPEG frame caching, digital zoom, and real-time head counting away from EduMi's core web event loop.
 
-<details>
-<summary><b>3. Usage Instructions</b></summary>
+---
 
-- **Execution**: Run via `python streaming_service/serve.py` or `python manage.py run_streaming_service` on port `8008`.
-- **API Interaction**: The main EduMi Django app sends internal HTTP requests to start/stop stream processing sessions and fetch occupancy headcounts.
-- **Nginx Routing**: In production, Nginx proxies `/camera-service/` directly to `http://127.0.0.1:8008`.
-</details>
+## 📖 1. Beginner Overview: Why Is `streaming_service/` Separate?
 
-<details>
-<summary><b>4. System Integrations</b></summary>
-- **Main App (`cameras`)**: Receives commands from the main `cameras` app and posts headcount snapshots back to Django.
-- **Biometric Attendance**: Can feed frames into the YuNet + SFace facial recognition pipeline.
-- **Compression**: Snapshot frames and thumbnails are processed and stored as lightweight WebP images via `EduMiCompressionService`.
-</details>
+Decoding continuous RTSP H.264/H.265 video streams and running OpenCV computer vision (`cv2.VideoCapture`, HOG/Haar headcount) blocks CPU threads and holds long-lived multipart HTTP connections (`multipart/x-mixed-replace`).
 
-<details>
-<summary><b>5. Key Files Breakdown</b></summary>
+By running `streaming_service/serve.py` as its own **Daphne ASGI** process on port `8008`:
+1. The core Django web portal (`:8002–:8007`) stays fast and responsive for all students and teachers.
+2. If a camera driver hangs or drops, the main LMS remains 100% unaffected.
+3. Nginx (in production) or `cameras/views/streaming_views.py` (`camera_feed_proxy`) forwards stream requests directly to `http://127.0.0.1:8008`.
 
-- `settings.py`: Configured to share the main project's database and media storage safely.
-- `serve.py`: Standalone entrypoint launching the service on Waitress.
-- `camera_api/views/streamer.py`: Manages OpenCV `VideoCapture` instances, reading RTSP feeds.
-- `camera_api/views/headcount_views.py`: Executes real-time crowd head-counting with bounding boxes and occupancy tracking.
-- `head_count_service.py`: Core OpenCV detection logic for head counting and crowd density estimation.
-</details>
+---
+
+## ⚙️ 2. Architecture & Security
+
+### Startup (`streaming_service/serve.py`)
+- Uses `edumi_core.settings` (sharing DB/media config) while overriding `ROOT_URLCONF = 'camera_api.urls'` and `SECURE_SSL_REDIRECT = False`.
+- Binds `0.0.0.0:${CAMERA_SERVICE_PORT:-8008}` using **Daphne** (`http_timeout=86400`, `websocket_timeout=86400`).
+- Supports optional TLS if `CAMERA_SERVICE_SSL=true` and `certs/edumi.crt` + `certs/edumi.key` exist.
+
+### Authentication (`camera_api/auth.py`)
+Every route in `camera_api/urls.py` is wrapped with `@require_streaming_service_auth`, validating either an authenticated Django user session or the shared internal `CAMERA_SERVICE_SECRET` header/token.
+
+### Performance & Stream Caching (`camera_api/views/streamer.py`)
+- Enables OpenCL hardware acceleration (`cv2.ocl.setUseOpenCL(True)`) and TCP RTSP (`OPENCV_FFMPEG_CAPTURE_OPTIONS = 'rtsp_transport;tcp'`).
+- **Cached Encoded JPEGs & Idle Auto-Stop:** `CameraStreamer` tracks `_active_viewers`, caches encoded frames per quality tier (`4k`, `2k`, `high`, `auto`, `med`, `low`), and automatically releases idle `VideoCapture` threads after `IDLE_STREAM_TIMEOUT_SECONDS = 15` seconds with zero viewers.
+
+---
+
+## 🌐 3. Internal API Endpoints (`camera_api/urls.py`)
+
+| Endpoint | View | Purpose |
+|---|---|---|
+| `/cameras/` | `list_cameras` | List active registered cameras |
+| `/cameras/<camera_id>/feed/` | `camera_feed` | Async MJPEG multipart video stream (supports quality & zoom) |
+| `/cameras/<camera_id>/zoom/` | `update_camera_zoom` | Update pan/digital zoom coordinates |
+| `/cameras/<camera_id>/test/` | `test_camera` | Verify RTSP reachability & frame capture |
+| `/mobile-cameras/<mobile_camera_id>/feed/` | `mobile_camera_feed` | MJPEG stream for smartphone IP/DroidCam feeds |
+| `/mobile-cameras/<mobile_camera_id>/test/` | `test_mobile_camera` | Test mobile camera HTTP stream |
+| `/head-count/start/<camera_type>/<camera_id>/` | `start_head_count` | Start periodic OpenCV occupancy session |
+| `/head-count/stop/<camera_type>/<camera_id>/` | `stop_head_count` | Stop occupancy session & finalize averages |
+| `/head-count/active-sessions/` | `active_head_count_sessions` | List currently running headcount workers |
+
+---
+
+## 🚀 4. Running Standalone
+
+```bash
+# HTTP mode (default, used behind Nginx or Django proxy):
+python streaming_service/serve.py
+
+# Optional HTTPS mode (when certs/edumi.crt & certs/edumi.key exist):
+CAMERA_SERVICE_SSL=true CAMERA_SERVICE_PORT=8008 python streaming_service/serve.py
+```
+
+---
+
+## 📂 5. File Breakdown
+
+| File | Responsibility |
+|---|---|
+| [`serve.py`](serve.py) | Daphne ASGI entrypoint binding port `8008` with optional SSL. |
+| [`camera_api/urls.py`](camera_api/urls.py) | Protected URL routes for RTSP, mobile feeds, zoom, tests, and headcounts. |
+| [`camera_api/auth.py`](camera_api/auth.py) | `require_streaming_service_auth` decorator verifying `CAMERA_SERVICE_SECRET` or user session. |
+| [`camera_api/views/streamer.py`](camera_api/views/streamer.py) | `CameraStreamer` & manager with OpenCL, TCP RTSP, cached JPEGs, digital zoom, and 15s idle cleanup. |
+| [`camera_api/views/mobile_streamer.py`](camera_api/views/mobile_streamer.py) | Smartphone HTTP/MJPEG stream ingestion worker. |
+| [`camera_api/views/rtsp_views.py`](camera_api/views/rtsp_views.py) & [`mobile_views.py`](camera_api/views/mobile_views.py) | Async MJPEG generators and connection-test endpoints. |
+| [`camera_api/views/headcount_views.py`](camera_api/views/headcount_views.py) | Microservice endpoints starting/stopping `HeadCountSession` loops. |

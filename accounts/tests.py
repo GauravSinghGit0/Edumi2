@@ -2150,7 +2150,7 @@ class SettingsAndGovernanceTests(TestCase):
             'contact_email': 'contact@imperial.edu',
             'support_phone': '+1 555 999 8888',
             'institution_address': '42 Discovery Way',
-            'logo_url': '/static/images/logo.png',
+            'logo_url': '/static/images/logo.svg',
         }
 
         resp = self.client.post(
@@ -2798,6 +2798,71 @@ class CommandPaletteTests(TestCase):
         self.assertEqual(data['status'], 'success')
         titles = [item['title'] for item in data['results']]
         self.assertTrue(any('Import' in t for t in titles))
+
+
+class MessagingAndEncryptionTests(TestCase):
+    """Test direct messaging, template context isolation, and Fernet key rotation fallback."""
+
+    def setUp(self):
+        self.sender = User.objects.create_user(username='msg_sender', password='password123')
+        self.receiver = User.objects.create_user(username='msg_receiver', password='password123')
+
+    def test_conversation_detail_does_not_shadow_django_messages(self):
+        from accounts.messaging_models import Conversation, Message
+
+        conv = Conversation.objects.create(classroom=None)
+        conv.participants.add(self.sender, self.receiver)
+        Message.objects.create(conversation=conv, sender=self.sender, content='Hello from sender!')
+
+        self.client.force_login(self.receiver)
+        resp = self.client.get(reverse('conversation_detail', args=[conv.id]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('chat_messages', resp.context)
+        self.assertEqual(len(resp.context['chat_messages']), 1)
+        self.assertEqual(resp.context['chat_messages'][0].content, 'Hello from sender!')
+        # Django flash messages context must remain empty (not overwritten by chat Message objects)
+        self.assertEqual(list(resp.context['messages']), [])
+        self.assertContains(resp, 'Hello from sender!')
+
+    def test_send_message_encrypts_in_db_and_returns_plaintext(self):
+        from accounts.messaging_models import Conversation, Message
+        from django.db import connection
+
+        conv = Conversation.objects.create(classroom=None)
+        conv.participants.add(self.sender, self.receiver)
+
+        self.client.force_login(self.sender)
+        resp = self.client.post(
+            reverse('send_message', args=[conv.id]),
+            data={'content': 'Secret lecture link'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['status'], 'success')
+        self.assertEqual(data['content'], 'Secret lecture link')
+
+        with connection.cursor() as cur:
+            cur.execute('SELECT content FROM accounts_message WHERE id = %s', [data['message_id']])
+            raw_db_val = cur.fetchone()[0]
+        self.assertTrue(raw_db_val.startswith('ENC:'))
+        self.assertNotIn('Secret lecture link', raw_db_val)
+        self.assertEqual(Message.objects.get(id=data['message_id']).content, 'Secret lecture link')
+
+    def test_legacy_secret_key_fallback_decrypts_rotated_messages(self):
+        from common.encryption import encrypt_message_content, decrypt_message_content
+
+        with override_settings(SECRET_KEY='old-campus-secret-key-2025', MESSAGE_ENCRYPTION_KEY='', LEGACY_SECRET_KEYS=[]):
+            ciphertext = encrypt_message_content('Assignment deadline extended')
+            self.assertTrue(ciphertext.startswith('ENC:'))
+
+        with override_settings(
+            SECRET_KEY='new-campus-secret-key-2026',
+            MESSAGE_ENCRYPTION_KEY='',
+            LEGACY_SECRET_KEYS=['old-campus-secret-key-2025'],
+        ):
+            self.assertEqual(decrypt_message_content(ciphertext), 'Assignment deadline extended')
+
 
 
 
