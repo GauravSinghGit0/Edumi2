@@ -24,6 +24,7 @@ urlpatterns = [
     path('classroom/student/',                                   student_classrooms,            name='student_classrooms'),
     path('student/classrooms/',                                  lambda request: redirect('student_classrooms', permanent=True)),
     path('classroom/<int:classroom_id>/',                        classroom_detail,              name='classroom_detail'),
+    path('classroom/<str:classroom_slug>/',                      classroom_detail,              name='classroom_detail_by_name'),
     path('classroom/join/',                                      join_classroom_request,        name='join_classroom_request'),
     path('classroom/approve/<int:membership_id>/',               approve_join_request,          name='approve_join_request'),
     path('classroom/<int:classroom_id>/approve-all/',           approve_all_join_requests,     name='approve_all_join_requests'),

@@ -4,8 +4,8 @@
 {% block page_title %}{{ classroom.title }}{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/modules/classroom/classroom_detail.css' %}">
-<link rel="stylesheet" href="{% static 'css/modules/classroom/study_materials.css' %}">
+<link rel="stylesheet" href="{% static 'css/modules/classroom/classroom_detail.css' %}?v={{ timestamp|default:'2.0' }}">
+<link rel="stylesheet" href="{% static 'css/modules/classroom/study_materials.css' %}?v={{ timestamp|default:'2.0' }}">
 {% endblock %}
 
 {% block content %}

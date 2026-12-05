@@ -24,7 +24,7 @@
             <div class="gclass-header">
                 <div class="gclass-header-top">
                     <div class="gclass-title-wrap">
-                        <a href="{% url 'classroom_detail' classroom.id %}" class="gclass-title" title="{{ classroom.title }}">
+                        <a href="{{ classroom.get_absolute_url }}" class="gclass-title" title="{{ classroom.title }}">
                             {{ classroom.title }}
                         </a>
                         <div class="gclass-subtitle">
@@ -47,13 +47,13 @@
                                 <i data-lucide="more-vertical"></i>
                             </button>
                             <div class="gclass-dropdown-menu">
-                                <a href="{% url 'classroom_detail' classroom.id %}" class="gclass-dropdown-item">
+                                <a href="{{ classroom.get_absolute_url }}" class="gclass-dropdown-item">
                                     <i data-lucide="layout-dashboard"></i> Classroom Stream
                                 </a>
                                 <a href="{% url 'classroom_materials' classroom.id %}" class="gclass-dropdown-item">
                                     <i data-lucide="folder"></i> Study Materials
                                 </a>
-                                <a href="{% url 'classroom_detail' classroom.id %}#roster" class="gclass-dropdown-item">
+                                <a href="{{ classroom.get_absolute_url }}#roster" class="gclass-dropdown-item">
                                     <i data-lucide="users"></i> Student Roster
                                 </a>
                                 <a href="{% url 'classroom_attendance_detail' classroom.id %}" class="gclass-dropdown-item">
@@ -78,15 +78,15 @@
             <!-- Card Body / Stats Row -->
             <div class="gclass-body">
                 <div class="gclass-stats">
-                    <a href="{% url 'classroom_detail' classroom.id %}#roster" class="gclass-stat-item" title="Enrolled Students">
+                    <a href="{{ classroom.get_absolute_url }}#roster" class="gclass-stat-item" title="Enrolled Students">
                         <span class="gclass-stat-num">{{ classroom.get_approved_students.count }}</span>
                         <span class="gclass-stat-label">Students</span>
                     </a>
-                    <a href="{% url 'classroom_detail' classroom.id %}#requests" class="gclass-stat-item {% if classroom.get_pending_requests.count > 0 %}has-pending{% endif %}" title="Pending Requests">
+                    <a href="{{ classroom.get_absolute_url }}#requests" class="gclass-stat-item {% if classroom.get_pending_requests.count > 0 %}has-pending{% endif %}" title="Pending Requests">
                         <span class="gclass-stat-num">{{ classroom.get_pending_requests.count }}</span>
                         <span class="gclass-stat-label">Pending</span>
                     </a>
-                    <a href="{% url 'classroom_detail' classroom.id %}#sessions" class="gclass-stat-item" title="Meeting Sessions">
+                    <a href="{{ classroom.get_absolute_url }}#sessions" class="gclass-stat-item" title="Meeting Sessions">
                         <span class="gclass-stat-num">{{ classroom.meetings.count }}</span>
                         <span class="gclass-stat-label">Sessions</span>
                     </a>
@@ -96,7 +96,7 @@
             <!-- Card Footer -->
             <div class="gclass-footer">
                 <div class="gclass-footer-btns">
-                    <a href="{% url 'classroom_detail' classroom.id %}" class="gclass-btn-manage">
+                    <a href="{{ classroom.get_absolute_url }}" class="gclass-btn-manage">
                         Manage
                     </a>
                     {% if classroom.has_active_meeting %}

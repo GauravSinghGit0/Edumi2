@@ -303,26 +303,27 @@ def classroom_materials_view(request, classroom_id):
         m.is_bookmarked = m.id in bookmarked_ids
 
     # Breadcrumb structure
+    classroom_url = classroom.get_absolute_url()
     is_admin = bool(request.user.is_superuser or request.user.is_staff or (hasattr(request.user, 'userprofile') and request.user.userprofile.user_type == 'admin'))
     if is_admin:
         breadcrumbs = [
             {'title': 'Control Center', 'url': 'admin_panel', 'icon': 'layout-dashboard'},
             {'title': 'Courses', 'url': 'admin_all_classrooms', 'icon': 'book-open'},
-            {'title': classroom.title, 'url': f'/meetings/classroom/{classroom.id}/'},
+            {'title': classroom.title, 'url': classroom_url},
             {'title': 'Study Materials & Library', 'icon': 'book-open'},
         ]
     elif is_teacher:
         breadcrumbs = [
             {'title': 'Dashboard', 'url': 'teacher_dashboard', 'icon': 'layout-dashboard'},
             {'title': 'My Classrooms', 'url': 'teacher_classrooms', 'icon': 'school'},
-            {'title': classroom.title, 'url': f'/meetings/classroom/{classroom.id}/'},
+            {'title': classroom.title, 'url': classroom_url},
             {'title': 'Study Materials & Library', 'icon': 'book-open'},
         ]
     else:
         breadcrumbs = [
             {'title': 'Student Hub', 'url': 'student_dashboard', 'icon': 'layout-dashboard'},
             {'title': 'Classrooms', 'url': 'student_classrooms', 'icon': 'school'},
-            {'title': classroom.title, 'url': f'/meetings/classroom/{classroom.id}/'},
+            {'title': classroom.title, 'url': classroom_url},
             {'title': 'Study Materials & Library', 'icon': 'book-open'},
         ]
 

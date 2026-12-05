@@ -21,8 +21,6 @@ cryptography>=42.0.0
 daphne>=4.0.0
 waitress
 Django>=4.2.0,<5.0.0
-django-appconf
-django-compressor
 django-cors-headers
 django-extensions
 django-formtools
@@ -56,10 +54,8 @@ pypng
 python-dateutil
 python-dotenv
 qrcode
-rcssmin
 redis
 requests
-rjsmin
 service-identity
 setuptools
 six

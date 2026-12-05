@@ -162,8 +162,6 @@ INSTALLED_APPS = [
     'assignments',
     'rag_assistant',
     'django_extensions',
-
-    'compressor',
 ]
 
 
@@ -470,7 +468,6 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 STATICFILES_FINDERS = [
     'django.contrib.staticfiles.finders.FileSystemFinder',
     'django.contrib.staticfiles.finders.AppDirectoriesFinder',
-    'compressor.finders.CompressorFinder',
 ]
 
 # WhiteNoise: compressed static files (non-strict to prevent 500 errors on missing manifest entries)
@@ -503,15 +500,6 @@ except ImportError:
 MEDIA_URL  = '/media/'
 MEDIA_ROOT = DATABASE_DIR / 'media'
 MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
-
-# Django Compressor
-COMPRESS_ENABLED  = env_bool('COMPRESS_ENABLED', 'True')
-COMPRESS_URL      = STATIC_URL
-COMPRESS_ROOT     = STATIC_ROOT
-COMPRESS_STORAGE  = 'compressor.storage.CompressorFileStorage'
-COMPRESS_OFFLINE  = env_bool('COMPRESS_OFFLINE', 'False')
-COMPRESS_OFFLINE_MANIFEST = 'compressor.json'
-COMPRESS_REBUILD_TIMEOUT = 0 if DEBUG else 300
 
 # Register MIME types (Windows registry is often missing these)
 mimetypes.add_type('text/css',               '.css')

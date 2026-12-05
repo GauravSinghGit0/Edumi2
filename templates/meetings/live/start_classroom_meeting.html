@@ -194,7 +194,7 @@
 
             <div class="btn-row">
                 <button type="submit" class="btn-start">Start Meeting Now</button>
-                <a href="{% url 'classroom_detail' classroom.id %}" class="btn-cancel">Cancel</a>
+                <a href="{{ classroom.get_absolute_url }}" class="btn-cancel">Cancel</a>
             </div>
         </form>
     </div>

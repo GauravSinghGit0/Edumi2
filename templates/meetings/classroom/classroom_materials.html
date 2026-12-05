@@ -24,7 +24,7 @@
         </div>
 
         <div style="display: flex; gap: 0.75rem; align-items: center;">
-            <a href="{% url 'classroom_detail' classroom.id %}" class="btn-hero-action" style="background: rgba(255,255,255,0.15); color: white; padding: 0.65rem 1.25rem; border: 1px solid rgba(255,255,255,0.25); text-decoration: none; border-radius: 0.75rem; font-weight: 700; font-size: 0.875rem; display: inline-flex; align-items: center; gap: 0.5rem;">
+            <a href="{{ classroom.get_absolute_url }}" class="btn-hero-action" style="background: rgba(255,255,255,0.15); color: white; padding: 0.65rem 1.25rem; border: 1px solid rgba(255,255,255,0.25); text-decoration: none; border-radius: 0.75rem; font-weight: 700; font-size: 0.875rem; display: inline-flex; align-items: center; gap: 0.5rem;">
                 <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i>
                 Back to Class
             </a>

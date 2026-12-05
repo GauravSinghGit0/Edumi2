@@ -200,7 +200,7 @@ def user_avatar_url_filter(user):
 NAV_ITEM_GROUPS = {
     'classrooms': {
         'url_names': {
-            'teacher_classrooms', 'student_classrooms', 'create_classroom', 'classroom_detail',
+            'teacher_classrooms', 'student_classrooms', 'create_classroom', 'classroom_detail', 'classroom_detail_by_name',
             'join_classroom_request', 'approve_join_request', 'approve_all_join_requests',
             'deny_join_request', 'deny_all_join_requests', 'toggle_auto_approve', 'remove_student',
             'delete_classroom', 'leave_classroom', 'start_classroom_meeting',

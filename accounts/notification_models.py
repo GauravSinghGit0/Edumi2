@@ -106,7 +106,7 @@ class Notification(models.Model):
             notification_type='classroom_joined',
             title='New Classroom Join Request',
             message=f'{student.get_full_name() or student.username} requested to join "{classroom.title}"',
-            link=f'/meetings/classroom/{classroom.id}/',
+            link=classroom.get_absolute_url(),
             related_user=student,
             related_classroom_id=classroom.id
         )
@@ -119,7 +119,7 @@ class Notification(models.Model):
             notification_type='classroom_approved',
             title='Classroom Request Approved',
             message=f'Your request to join "{classroom.title}" has been approved',
-            link=f'/meetings/classroom/{classroom.id}/',
+            link=classroom.get_absolute_url(),
             related_user=teacher,
             related_classroom_id=classroom.id
         )
@@ -156,7 +156,7 @@ class Notification(models.Model):
             notification_type='student_joined',
             title='Student Joined Classroom',
             message=f'{student.get_full_name() or student.username} joined "{classroom.title}"',
-            link=f'/meetings/classroom/{classroom.id}/',
+            link=classroom.get_absolute_url(),
             related_user=student,
             related_classroom_id=classroom.id
         )

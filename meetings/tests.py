@@ -196,3 +196,48 @@ class MeetingRecordingUploadTests(TestCase):
         self.assertTrue(rec.video_file.name.endswith('.mkv'))
 
 
+@override_settings(SESSION_ENGINE='django.contrib.sessions.backends.db')
+class ClassroomReadableUrlAndTitleTests(TestCase):
+    def setUp(self):
+        self.client = Client()
+        self.teacher = User.objects.create_user(username='url_teacher', password='password123')
+        self.teacher.userprofile.user_type = 'teacher'
+        self.teacher.userprofile.save()
+        self.classroom = Classroom.objects.create(
+            title='CS',
+            teacher=self.teacher,
+            class_code='MSC',
+            password='pass',
+        )
+
+    def test_classroom_name_url_and_fixed_browser_title(self):
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.classroom.get_absolute_url(), '/meetings/classroom/cs/')
+
+        resp = self.client.get('/meetings/classroom/cs/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, '<title>EduMi - Educational Management System</title>', html=False)
+
+    def test_numeric_classroom_id_redirects_to_classroom_name_url(self):
+        self.client.force_login(self.teacher)
+        resp = self.client.get(f'/meetings/classroom/{self.classroom.id}/')
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp['Location'], '/meetings/classroom/cs/')
+
+    def test_duplicate_classroom_titles_disambiguate_cleanly(self):
+        other = Classroom.objects.create(
+            title='CS',
+            teacher=self.teacher,
+            class_code='MSC2',
+            password='pass',
+        )
+        self.assertEqual(self.classroom.get_absolute_url(), f'/meetings/classroom/{self.classroom.id}-cs/')
+        self.assertEqual(other.get_absolute_url(), f'/meetings/classroom/{other.id}-cs/')
+
+        self.client.force_login(self.teacher)
+        resp = self.client.get(other.get_absolute_url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context['classroom'].id, other.id)
+
+
+

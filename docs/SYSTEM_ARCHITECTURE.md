@@ -2,7 +2,7 @@
 
 > **System Designation:** EduMi Academic Operating System  
 > **Architecture Version:** 3.1.0 (Current Production Enterprise Release)  
-> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, PostgreSQL 15+ (with SQLite3 Resilient Fallback), Celery 5.3 + Beat, Django Compressor + Hotwired Turbo 8  
+> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, PostgreSQL 15+ (with SQLite3 Resilient Fallback), Celery 5.3 + Beat, WhiteNoise + Hotwired Turbo 8  
 > **Coursework & Compliance:** SIV864 / CSM 011 Special Module on Multimedia Processing & Communication (DEI & IIT Delhi) | DPDP Act (2023) | FERPA | GDPR  
 > **Repository:** `d:\Edumi2` | **Status:** Production Ready | 205/205 Tests Passing (100% OK)
 > **Related Docs:** [Main README](../README.md) · [Full Software Report](EDUMI_FULL_SOFTWARE_REPORT.md) · [Developer Onboarding Guide](DEVELOPER_GUIDE.md)
@@ -288,7 +288,7 @@ flowchart TD
   - `common.sessions.SessionStore`: Extends `cached_db` to auto-recover from `UpdateError`/`CreateError` race conditions when Redis cache entries outlive database session rows.
   - `CentralizedIdentityMiddleware`: Attaches normalized identity objects to `request.identity`, computing user roles, permissions, active classrooms, and biometric registration statuses.
   - `SystemPerformanceLoggingMiddleware`: Monitors resident memory consumption, request execution time, client IP addresses, attack signatures, and crash forensics, outputting to date-partitioned `logs/<YYYY-MM-DD>/` files (`access.log`, `performance.log`, `security_audit.log`, `activity_audit.jsonl`, `crash_reports.log`).
-- **Static Asset & Role-Isolated Bundle Optimization:** Employs `whitenoise.storage.CompressedStaticFilesStorage` alongside **Django Compressor** (`compressor`, `rcssmin`, `rjsmin`), **Hotwired Turbo 8** (`@hotwired/turbo@8.0.5`), and role-isolated CSS/JS bundles (`common.bundle`, `admin.bundle`, `teacher.bundle`, `student.bundle`).
+- **Static Asset & Role-Isolated Bundle Optimization:** Employs `whitenoise.storage.CompressedStaticFilesStorage`, **Hotwired Turbo 8** (`@hotwired/turbo@8.0.5`), and role-isolated CSS/JS bundles (`common.bundle`, `admin.bundle`, `teacher.bundle`, `student.bundle`).
 
 ---
 
@@ -943,7 +943,7 @@ On Windows server environments, administrators launch the complete ecosystem wit
 The startup orchestrator executes the following sequence:
 1. **Port Cleanup:** Kills stale processes occupying ports `8002`, `8003`, `8008`, `7880`, `7881`, or `7882`.
 2. **LiveKit LAN & STUN Config (`config/livekit.yaml`):** Resolves the active primary network adapter IPv4 address, updates `node_ip` and Google STUN servers (`stun.l.google.com:19302`) in `config/livekit.yaml`, while `edumi_core/settings.py` dynamically appends detected host/LAN IPs to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`.
-3. **Migrations & Asset Compression:** Executes `manage.py migrate --noinput`, `manage.py collectstatic --noinput`, and `manage.py compress --force` (Django Compressor).
+3. **Migrations & Static Collection:** Executes `manage.py migrate --noinput` and `manage.py collectstatic --noinput` (WhiteNoise `.gz` compression).
 4. **Daemon Dispatch:** Spawns background daemons with dedicated `.stdout.log` / `.stderr.log` streams in `logs/<YYYY-MM-DD>/`:
    - `livekit-bin\livekit-server.exe` (WebRTC SFU on ports 7880, 7881, 7882)
    - `python streaming_service/serve.py` (Daphne ASGI Camera Gateway Microservice on port 8008)
@@ -1006,7 +1006,7 @@ Destroying test database for alias 'default'...
 
 | Architectural Layer | Core Technologies | Primary Responsibilities |
 |---|---|---|
-| **Presentation Tier** | HTML5, Modular CSS/JS Bundles, Django Compressor, Hotwired Turbo 8, Canvas API, `face-api.js` | Role-isolated bundles (`admin`/`teacher`/`student`), zero-reload uploads, non-destructive timeline UX, client-side biometric pose guidance, anti-cheating telemetry. |
+| **Presentation Tier** | HTML5, Modular CSS/JS Bundles, WhiteNoise, Hotwired Turbo 8, Canvas API, `face-api.js` | Role-isolated bundles (`admin`/`teacher`/`student`), zero-reload uploads, non-destructive timeline UX, client-side biometric pose guidance, anti-cheating telemetry. |
 | **Ingress & Proxy Tier** | Nginx Reverse Proxy, WhiteNoise, SSL/TLS | SSL termination, Gzip/Brotli compression, X-Accel-Redirect, static file caching, port multiplexing, reverse proxying. |
 | **Application Tier** | Python 3.11+, Django 4.2.9 LTS, Daphne (Twisted ASGI), Django Channels 4.0 | Business logic, relational ORM, WebSocket consumer routing, granular 7-flag RBAC, REST APIs. |
 | **Real-Time Media Tier** | LiveKit WebRTC SFU, Daphne ASGI Camera Gateway (Port 8008), OpenCV VideoCapture | Sub-second WebRTC audio/video conferencing, 3-layer SVC simulcast, RTSP & mobile camera ingestion, async MJPEG proxy. |

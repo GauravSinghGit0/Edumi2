@@ -59,7 +59,7 @@ When a user opens `https://localhost:8002/admin/users/`:
    - `SystemPerformanceLoggingMiddleware` (assigns `X-Request-ID`, scans for SQLi/XSS/path traversal, logs latency/memory to `logs/<YYYY-MM-DD>/`)
 3. **URL Resolution:** `edumi_core/urls.py` → `accounts/urls/__init__.py` → `accounts/urls/admin_urls.py` → `accounts.views.admin_views.user_management`.
 4. **RBAC Check:** `@admin_permission_required('manage_users')` in `accounts/permissions.py` inspects `request.user.userprofile.admin_role` flags.
-5. **Template & Bundles:** Renders `templates/accounts/admin/user_management.html` extending `templates/layouts/admin_base.html`, loading compressed role bundles via Django Compressor and Hotwired Turbo 8.
+5. **Template & Bundles:** Renders `templates/accounts/admin/user_management.html` extending `templates/layouts/admin_base.html`, loading role-isolated CSS/JS bundles via WhiteNoise and Hotwired Turbo 8.
 
 ---
 

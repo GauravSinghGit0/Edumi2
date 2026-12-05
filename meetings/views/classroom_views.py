@@ -89,9 +89,13 @@ def teacher_classrooms(request):
 
 
 @login_required
-def classroom_detail(request, classroom_id):
+def classroom_detail(request, classroom_id=None, classroom_slug=None):
     """View classroom details with pending requests and approved students."""
-    classroom = get_object_or_404(Classroom, id=classroom_id)
+    classroom = Classroom.resolve_by_identifier(
+        classroom_id=classroom_id,
+        classroom_slug=classroom_slug,
+        user=request.user,
+    )
     from meetings.services import get_classroom_detail_context
     ctx = get_classroom_detail_context(classroom, request.user)
     if ctx is None:
@@ -101,6 +105,10 @@ def classroom_detail(request, classroom_id):
         elif request.user.is_superuser or request.user.is_staff:
             return redirect('admin_panel')
         return redirect('student_classrooms')
+    if classroom_id is not None and request.method == 'GET':
+        canonical_url = classroom.get_absolute_url()
+        if canonical_url != request.path:
+            return redirect(canonical_url)
     return render(request, 'meetings/classroom/classroom_detail.html', ctx)
 
 

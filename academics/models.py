@@ -1,6 +1,11 @@
+import re
 from django.db import models
 from django.contrib.auth import get_user_model
+from django.http import Http404
+from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import slugify
 
 User = get_user_model()
 
@@ -25,6 +30,58 @@ class Classroom(models.Model):
         ordering = ['-created_at']
         verbose_name = 'Classroom'
         verbose_name_plural = 'Classrooms'
+
+    _RESERVED_URL_SLUGS = frozenset({
+        'create', 'teacher', 'student', 'join', 'approve', 'deny', 'remove', 'attendance',
+    })
+
+    def get_url_slug(self):
+        """Return a readable URL identifier from the classroom title, with ID suffix if ambiguous or reserved."""
+        base = slugify(self.title or '')
+        if base and not base.isdigit() and base not in self._RESERVED_URL_SLUGS:
+            siblings = Classroom.objects.exclude(id=self.id).values_list('title', flat=True)
+            if not any(slugify(t or '') == base for t in siblings):
+                return base
+            return f"{self.id}-{base}"
+        return f"{self.id}-{base}" if base else str(self.id)
+
+    def get_absolute_url(self):
+        slug = self.get_url_slug()
+        if slug.isdigit():
+            return reverse('classroom_detail', kwargs={'classroom_id': self.id})
+        return reverse('classroom_detail_by_name', kwargs={'classroom_slug': slug})
+
+    @classmethod
+    def resolve_by_identifier(cls, classroom_id=None, classroom_slug=None, user=None):
+        """Resolve a Classroom from numeric ID, '<id>-<slug>', or title/slug string."""
+        if classroom_id is not None:
+            return get_object_or_404(cls, id=classroom_id)
+
+        raw = (classroom_slug or '').strip()
+        if not raw:
+            raise Http404("Classroom not found")
+        if raw.isdigit():
+            return get_object_or_404(cls, id=int(raw))
+
+        id_prefix = re.match(r'^(\d+)-', raw)
+        if id_prefix:
+            obj = cls.objects.filter(id=int(id_prefix.group(1))).first()
+            if obj is not None:
+                return obj
+
+        target_slug = slugify(raw)
+        if target_slug:
+            matches = [c for c in cls.objects.all() if slugify(c.title or '') == target_slug]
+            if len(matches) == 1:
+                return matches[0]
+            if len(matches) > 1:
+                if user is not None and getattr(user, 'is_authenticated', False):
+                    for c in matches:
+                        if c.teacher_id == user.id or c.memberships.filter(student=user, status='approved').exists():
+                            return c
+                return matches[0]
+
+        raise Http404("Classroom not found")
 
     def __str__(self):
         return f"{self.title} ({self.class_code})"

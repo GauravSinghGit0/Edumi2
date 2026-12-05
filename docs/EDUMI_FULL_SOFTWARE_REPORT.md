@@ -4,7 +4,7 @@
 > **System Designation:** EduMi Academic Operating System (AOS)  
 > **Release Version:** 3.1.0 (Current Enterprise On-Premise Release)  
 > **Codebase Root:** `D:\Edumi2`  
-> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, Celery 5.3 + Beat, PostgreSQL 15+ (with Self-Healing SQLite Fallback), Google Gemini / Ollama (Hybrid RAG), Django Compressor + Hotwired Turbo 8  
+> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, Celery 5.3 + Beat, PostgreSQL 15+ (with Self-Healing SQLite Fallback), Google Gemini / Ollama (Hybrid RAG), WhiteNoise + Hotwired Turbo 8  
 > **Compliance & Legal Framework:** Indian Digital Personal Data Protection (DPDP) Act 2023, FERPA, GDPR  
 > **System Status:** Production Ready | 205/205 Unit & Regression Tests Passing (100% OK)
 > **Related Docs:** [Main README](../README.md) · [System Architecture Blueprint](SYSTEM_ARCHITECTURE.md) · [Developer Onboarding Guide](DEVELOPER_GUIDE.md)
@@ -152,7 +152,7 @@ flowchart TD
 | **Language Runtime** | Python | 3.11+ | High-performance asynchronous core runtime |
 | **Web Framework** | Django | 4.2.9 LTS | Relational ORM, authentication, CSRF, admin, routing |
 | **ASGI Web Server** | Daphne | 4.0.0+ | Twisted-based ASGI server for main web portal (`:8002`) & Camera Gateway (`:8008`) |
-| **Frontend Bundling** | Django Compressor + Turbo | 4.x / 8.0.5 | Role-isolated CSS/JS bundling (`rcssmin`/`rjsmin`) & SPA-like navigation |
+| **Frontend Bundling** | WhiteNoise + Turbo | 6.x / 8.0.5 | Role-isolated CSS/JS bundles (`CompressedStaticFilesStorage`) & SPA-like navigation |
 | **WebRTC SFU** | LiveKit Server | 1.5+ | Selective Forwarding Unit for sub-second virtual classrooms |
 | **Real-Time WebSockets**| Django Channels | 4.0.0+ | In-meeting signaling, live chat, attendance alerts, camera audio |
 | **In-Memory Broker** | Redis & channels-redis| 7.0+ / 4.1+ | WebSocket channel layers, Celery task queue, cache |
@@ -503,7 +503,7 @@ The `edumi_core` package forms the architectural spine of EduMi:
 - **`asgi.py` & Protocol Type Router:** Directs incoming HTTP/HTTPS requests to the Django ASGI handler and routes incoming WebSocket connections (`ws://`, `wss://`) through `AuthMiddlewareStack` to `LiveKitProxyConsumer` (`/livekit-proxy/`) and Channel consumers (`meetings`, `attendance`, `accounts`, `cameras`).
 - **Dynamic LAN IP Detection & Trusted Origins (`settings.py`):** Automatically queries host network interfaces during server startup, adding local network IPs (e.g., `192.168.x.x`, `10.x.x.x`) to `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. This enables zero-configuration LAN deployments.
 - **Dual-Database Auto-Fallback Engine (`_is_tcp_reachable`):** Dynamically probes the PostgreSQL connection string defined in `DATABASE_URL` (1s TCP check + 2s `psycopg2.connect` verification). If PostgreSQL is unavailable or unconfigured, the application falls back to an embedded SQLite database (`database/db.sqlite3`), guarded by `DatabaseErrorMiddleware`.
-- **Security Middleware, Sessions & Asset Isolation:** Enforces HSTS headers, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `SystemPerformanceLoggingMiddleware` (attack detection, request IDs, crash forensics), resilient `common.sessions.SessionStore`, and role-isolated CSS/JS bundles via Django Compressor and Hotwired Turbo 8.
+- **Security Middleware, Sessions & Asset Isolation:** Enforces HSTS headers, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `SystemPerformanceLoggingMiddleware` (attack detection, request IDs, crash forensics), resilient `common.sessions.SessionStore`, and role-isolated CSS/JS bundles via WhiteNoise and Hotwired Turbo 8.
 
 ---
 

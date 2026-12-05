@@ -195,7 +195,7 @@ flowchart TD
 | **Multimedia Engine** | FFmpeg 6.0+ & FFprobe (`libx264`, `libx265`, `h264_nvenc`/`qsv`/`amf`, HLS), Pillow 10+ (WebP) |
 | **Task Queue & Cache** | Celery 5.3+ (threads pool & Beat scheduler), Redis 7 (`django-redis`) |
 | **Persistence** | PostgreSQL 15+ (`psycopg2-binary`, `dj-database-url`) with automated SQLite3 fallback |
-| **Frontend & Assets** | Semantic HTML5, Role-Isolated CSS/JS Bundles, Django Compressor (`rcssmin`, `rjsmin`), WhiteNoise, Hotwired Turbo 8 |
+| **Frontend & Assets** | Semantic HTML5, Role-Isolated CSS/JS Bundles, WhiteNoise (`CompressedStaticFilesStorage`), Hotwired Turbo 8 |
 | **AI / RAG & Docs** | Google Gemini API (`gemini-embedding-001` / SSE LLM), Ollama (`nomic-embed-text`, `phi`), `pypdf`, `python-docx`, `reportlab` |
 | **Security** | `cryptography` (Fernet AES-128-CBC + HMAC-SHA256), SHA-256 OTP hashing, Magic-Byte validators, Nginx host/rate-limit shields |
 

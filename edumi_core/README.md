@@ -73,9 +73,8 @@ At boot, `settings.py` inspects the host's active network interfaces via `socket
 - `USE_ASYNC_FACE_TRACKING` (`FEATURE_USE_ASYNC_FACE_TRACKING`, default `False` — offloads live face-tracking frames to Redis stream `attendance/face_worker.py`)
 - `USE_PGVECTOR_RAG` (`FEATURE_USE_PGVECTOR_RAG`, default `False`)
 
-### 3.6 Static Bundles & Django Compressor
-- Uses `WhiteNoiseMiddleware` + `whitenoise.storage.CompressedStaticFilesStorage` (`WHITENOISE_MANIFEST_STRICT = False`).
-- Uses `django-compressor` (`rcssmin`, `rjsmin`) to compile role-isolated bundles (`common.bundle`, `admin.bundle`, `teacher.bundle`, `student.bundle`).
+### 3.6 Static Bundles & WhiteNoise Compression
+- Uses `WhiteNoiseMiddleware` + `whitenoise.storage.CompressedStaticFilesStorage` (`WHITENOISE_MANIFEST_STRICT = False`) to pre-compress (`.gz`) and serve role-isolated bundles (`common.bundle`, `admin.bundle`, `teacher.bundle`, `student.bundle`).
 - On Windows, `settings.py` auto-discovers WinGet FFmpeg installs or falls back to `shutil.which('ffmpeg')` / `FFMPEG_BINARY`.
 
 ### 3.7 Celery & Periodic Beat Schedule (`celery.py`)

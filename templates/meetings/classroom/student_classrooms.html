@@ -45,7 +45,7 @@
             <div class="gclass-header">
                 <div class="gclass-header-top">
                     <div class="gclass-title-wrap">
-                        <a href="{% url 'classroom_detail' classroom.id %}" class="gclass-title" title="{{ classroom.title }}">
+                        <a href="{{ classroom.get_absolute_url }}" class="gclass-title" title="{{ classroom.title }}">
                             {{ classroom.title }}
                         </a>
                         <div class="gclass-subtitle">
@@ -67,7 +67,7 @@
                                 <i data-lucide="more-vertical"></i>
                             </button>
                             <div class="gclass-dropdown-menu">
-                                <a href="{% url 'classroom_detail' classroom.id %}" class="gclass-dropdown-item">
+                                <a href="{{ classroom.get_absolute_url }}" class="gclass-dropdown-item">
                                     <i data-lucide="layout-dashboard"></i> Classroom Stream
                                 </a>
                                 <a href="{% url 'classroom_materials' classroom.id %}" class="gclass-dropdown-item">
@@ -104,7 +104,7 @@
             <!-- Card Footer -->
             <div class="gclass-footer">
                 <div class="gclass-footer-btns">
-                    <a href="{% url 'classroom_detail' classroom.id %}" class="gclass-btn-open">
+                    <a href="{{ classroom.get_absolute_url }}" class="gclass-btn-open">
                         Open
                     </a>
                     {% if classroom.has_active_meeting %}

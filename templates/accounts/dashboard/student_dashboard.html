@@ -100,7 +100,7 @@
                             </div>
                         </div>
                     </div>
-                    <a href="{% url 'classroom_detail' classroom.id %}" class="btn-enter-list-item">
+                    <a href="{{ classroom.get_absolute_url }}" class="btn-enter-list-item">
                         Enter Classroom &rarr;
                     </a>
                 </div>

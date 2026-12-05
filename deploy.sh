@@ -458,9 +458,6 @@ CAMERA_SERVICE_URL=http://127.0.0.1:8008
 FFMPEG_BINARY=ffmpeg
 FFPROBE_BINARY=ffprobe
 
-COMPRESS_ENABLED=True
-COMPRESS_OFFLINE=True
-
 # SMTP Email Configuration
 EMAIL_BACKEND=$EXISTING_EMAIL_BACKEND
 EMAIL_HOST=$EXISTING_EMAIL_HOST
@@ -531,10 +528,8 @@ info "Running database migrations..."
 $VENV_PYTHON manage.py migrate --noinput
 log "Database schema initialized successfully."
 
-info "Collecting static files & compressing template assets..."
+info "Collecting static files..."
 $VENV_PYTHON manage.py collectstatic --noinput --clear
-$VENV_PYTHON manage.py compress --force || true
-$VENV_PYTHON manage.py collectstatic --noinput
 
 # Ensure parent directory traversal for Nginx www-data user without exposing private keys
 if [ "$IS_ROOT" = true ]; then
@@ -548,7 +543,7 @@ if [ "$IS_ROOT" = true ]; then
     chmod 750 "$APP_DIR/database" "$APP_DIR/logs" 2>/dev/null || true
     chown -R root:www-data "$APP_DIR/staticfiles" "$APP_DIR/database/media" "$APP_DIR/logs" 2>/dev/null || true
 fi
-log "Static assets compressed, collected, and permissions granted to Nginx."
+log "Static assets collected and permissions granted to Nginx."
 
 # ------------------------------------------------------------------------------
 step "STEP 9: Systemd Microservice Installation"

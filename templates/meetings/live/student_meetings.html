@@ -73,7 +73,7 @@
                                     <i data-lucide="copy"></i> Copy meeting code
                                 </button>
                                 {% if meeting.classroom %}
-                                <a href="{% url 'classroom_detail' meeting.classroom.id %}" class="gclass-dropdown-item">
+                                <a href="{{ meeting.classroom.get_absolute_url }}" class="gclass-dropdown-item">
                                     <i data-lucide="layout-dashboard"></i> View classroom hub
                                 </a>
                                 {% endif %}

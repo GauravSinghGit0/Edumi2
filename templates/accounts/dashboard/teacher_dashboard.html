@@ -263,7 +263,7 @@
                         </div>
 
                         <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <a href="{% url 'classroom_detail' c.id %}" class="btn-enter-room">
+                            <a href="{{ c.get_absolute_url }}" class="btn-enter-room">
                                 <span>Open Course</span>
                                 <i data-lucide="chevron-right" style="width: 14px; height: 14px;"></i>
                             </a>

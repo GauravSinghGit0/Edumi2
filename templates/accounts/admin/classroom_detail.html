@@ -37,7 +37,7 @@
         </div>
       </div>
       <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
-        <a href="{% url 'classroom_detail' classroom.id %}" class="btn-action btn-action-primary" target="_blank">
+        <a href="{{ classroom.get_absolute_url }}" class="btn-action btn-action-primary" target="_blank">
           <i data-lucide="external-link"></i> Open Classroom
         </a>
         <a href="{% url 'admin_all_classrooms' %}" class="btn-action btn-action-secondary">

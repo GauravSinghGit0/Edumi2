@@ -559,7 +559,7 @@ def end_meeting(request, meeting_id):
         )
 
     if meeting.classroom:
-        return JsonResponse({'status': 'success', 'redirect_url': f'/meetings/classroom/{meeting.classroom.id}/'})
+        return JsonResponse({'status': 'success', 'redirect_url': meeting.classroom.get_absolute_url()})
     return JsonResponse({'status': 'success'})
 
 

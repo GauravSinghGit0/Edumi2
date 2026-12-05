@@ -232,23 +232,15 @@ if ($LASTEXITCODE -eq 0) {
 
 
 # ------------------------------------------------------------------------------
-# STEP 3: Build Static Assets (collectstatic + template compression)
+# STEP 3: Build Static Assets (collectstatic)
 # ------------------------------------------------------------------------------
-Write-Host "[3/6] Building static assets & compiling CSS/JS..." -ForegroundColor Yellow
+Write-Host "[3/6] Collecting static assets..." -ForegroundColor Yellow
 
 & $VenvPython manage.py collectstatic --noinput
 if ($LASTEXITCODE -ne 0) {
     Write-Host "  -> [WARN] collectstatic exited with code $LASTEXITCODE (continuing)" -ForegroundColor Yellow
 } else {
     Write-Host "  -> Static files collected successfully." -ForegroundColor Green
-}
-
-Write-Host "  -> Checking offline template bundles (this may take a few seconds)..." -ForegroundColor Gray
-& $VenvPython manage.py compress --force
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "  -> [WARN] compress exited with code $LASTEXITCODE (continuing)" -ForegroundColor Yellow
-} else {
-    Write-Host "  -> CSS/JS bundles compressed successfully." -ForegroundColor Green
 }
 
 

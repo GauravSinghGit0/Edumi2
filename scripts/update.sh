@@ -58,7 +58,6 @@ fi
 # 4. Collect static files
 info "Collecting static files..."
 if [ -f "$VENV_PYTHON" ]; then
-    $VENV_PYTHON manage.py compress --force 2>/dev/null || true
     $VENV_PYTHON manage.py collectstatic --noinput -v 0
     log "Static files collected"
 fi
