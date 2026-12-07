@@ -420,9 +420,21 @@ def is_active_nav(context, *args, **kwargs):
     current_view_name = getattr(resolver_match, 'view_name', '') if resolver_match else ''
     path = getattr(request, 'path', '') or ''
 
+    # Keep Classroom sidebar item active when viewing session Summary/Engagement/Attendance of a classroom meeting
+    session_subpages = {'meeting_summary', 'meeting_attendance', 'engagement_report', 'meeting_attendance_engagement_report'}
+    ctx_meeting = context.get('meeting') if context else None
+    in_classroom_session = bool(current_url_name in session_subpages and ctx_meeting and getattr(ctx_meeting, 'classroom_id', None))
+
     for target in target_names:
         if not target or not isinstance(target, str):
             continue
+
+        group_key = TARGET_TO_GROUP.get(target, target)
+        if in_classroom_session:
+            if group_key == 'classrooms':
+                return 'active'
+            if group_key == 'meetings':
+                continue
 
         # 1. Exact match on URL name or view name
         if current_url_name and current_url_name == target:
@@ -431,7 +443,6 @@ def is_active_nav(context, *args, **kwargs):
             return 'active'
 
         # 2. Check route group mapping
-        group_key = TARGET_TO_GROUP.get(target, target)
         group = NAV_ITEM_GROUPS.get(group_key)
 
         if group:

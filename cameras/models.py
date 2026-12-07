@@ -105,6 +105,7 @@ def get_thumbnail_upload_path(instance, filename):
 class CameraRecording(models.Model):
     camera = models.ForeignKey(Camera, on_delete=models.CASCADE, null=True, blank=True)
     classroom = models.ForeignKey('academics.Classroom', on_delete=models.SET_NULL, null=True, blank=True, related_name='recordings')
+    meeting = models.ForeignKey('meetings.Meeting', on_delete=models.SET_NULL, null=True, blank=True, related_name='recordings')
     teacher = models.ForeignKey(User, on_delete=models.CASCADE)
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)

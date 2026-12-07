@@ -187,3 +187,53 @@ def check_and_process_meeting_expiration(meeting):
 
     return False, 'extended_and_teacher_present'
 
+
+def build_session_breadcrumbs(meeting, user, active_label: str) -> list:
+    """Build consistent classroom-aware breadcrumbs for session Summary, Engagement, and Attendance pages."""
+    is_admin_user = bool(
+        getattr(user, 'is_superuser', False)
+        or getattr(user, 'is_staff', False)
+        or (hasattr(user, 'userprofile') and user.userprofile.user_type == 'admin')
+    )
+    is_teacher_user = (
+        getattr(user, 'userprofile', None) and user.userprofile.user_type == 'teacher'
+    ) or (meeting.teacher_id == getattr(user, 'id', None)) or is_admin_user
+
+    if meeting.classroom_id:
+        classroom_url = f"{meeting.classroom.get_absolute_url()}#sessions"
+        if is_admin_user and not (hasattr(user, 'userprofile') and user.userprofile.user_type == 'teacher'):
+            root = {'title': 'Control Center', 'url': 'admin_panel', 'icon': 'layout-dashboard'}
+            parent = {'title': 'Courses', 'url': 'admin_all_classrooms', 'icon': 'book-open'}
+        elif is_teacher_user:
+            root = {'title': 'Dashboard', 'url': 'teacher_dashboard', 'icon': 'layout-dashboard'}
+            parent = {'title': 'My Classrooms', 'url': 'teacher_classrooms', 'icon': 'school'}
+        else:
+            root = {'title': 'Student Hub', 'url': 'student_dashboard', 'icon': 'layout-dashboard'}
+            parent = {'title': 'Classrooms', 'url': 'student_classrooms', 'icon': 'school'}
+
+        return [
+            root,
+            parent,
+            {'title': meeting.classroom.title, 'url': classroom_url, 'icon': 'book-open'},
+            {'title': meeting.title, 'url': f"/meetings/summary/{meeting.meeting_code}/", 'icon': 'video'},
+            {'title': active_label},
+        ]
+
+    if is_admin_user and not (hasattr(user, 'userprofile') and user.userprofile.user_type == 'teacher'):
+        root = {'title': 'Control Center', 'url': 'admin_panel', 'icon': 'layout-dashboard'}
+        parent = {'title': 'Meetings', 'url': 'admin_all_meetings', 'icon': 'video'}
+    elif is_teacher_user:
+        root = {'title': 'Dashboard', 'url': 'teacher_dashboard', 'icon': 'layout-dashboard'}
+        parent = {'title': 'Meetings', 'url': 'teacher_meetings', 'icon': 'video'}
+    else:
+        root = {'title': 'Student Hub', 'url': 'student_dashboard', 'icon': 'layout-dashboard'}
+        parent = {'title': 'Meetings', 'url': 'student_meetings', 'icon': 'video'}
+
+    return [
+        root,
+        parent,
+        {'title': meeting.title, 'url': f"/meetings/summary/{meeting.meeting_code}/", 'icon': 'video'},
+        {'title': active_label},
+    ]
+
+

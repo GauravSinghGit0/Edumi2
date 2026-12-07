@@ -1,20 +1,9 @@
 # 🎓 EduMi — Enterprise Academic Operating System (AOS)
-## Comprehensive Software Architecture, Technical Specifications & System Report
-
-> **System Designation:** EduMi Academic Operating System (AOS)  
-> **Release Version:** 3.1.0 (Current Enterprise On-Premise Release)  
-> **Codebase Root:** `D:\Edumi2`  
-> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, Celery 5.3 + Beat, PostgreSQL 15+ (with Self-Healing SQLite Fallback), Google Gemini / Ollama (Hybrid RAG), WhiteNoise + Hotwired Turbo 8  
-> **Compliance & Legal Framework:** Indian Digital Personal Data Protection (DPDP) Act 2023, FERPA, GDPR  
-> **System Status:** Production Ready | 205/205 Unit & Regression Tests Passing (100% OK)
-> **Related Docs:** [Main README](../README.md) · [System Architecture Blueprint](SYSTEM_ARCHITECTURE.md) · [Developer Onboarding Guide](DEVELOPER_GUIDE.md)
-
----
 
 ## 📑 Master Table of Contents
 
 1. [Executive Summary & System Philosophy](#1-executive-summary--system-philosophy)
-2. [5-Tier Enterprise System Architecture](#2-5-tier-enterprise-system-architecture)
+2. [4-Layer Enterprise System Architecture](#2-4-layer-enterprise-system-architecture)
 3. [Technology Stack & Dependency Inventory](#3-technology-stack--dependency-inventory)
 4. [Exhaustive Modular Subsystem Breakdown (All Modules)](#4-exhaustive-modular-subsystem-breakdown-all-modules)
    - 4.1 [Identity & Access Management (`accounts/`)](#41-identity--access-management-accounts)
@@ -83,65 +72,62 @@ CCTV & Headcount Analytics     Automated LMS Grading           RAG Syllabus AI T
 
 ---
 
-## 2. 5-Tier Enterprise System Architecture
+## 2. 4-Layer Enterprise System Architecture
 
-EduMi is structured across five decoupled, fault-tolerant architectural tiers:
+EduMi is structured across four cleanly decoupled architectural layers matching [edumi_architecture.svg](../static/images/edumi_architecture.svg):
 
 ```mermaid
 flowchart TD
-    subgraph Tier1 ["Tier 1: Client Edge & Presentation Tier"]
-        C1["Modern Web Browsers (Chrome, Edge, Firefox, Safari)"]
-        C2["WebRTC Audio/Video Engine + Screen Share"]
-        C3["face-api.js Client-Side Biometric Positioning"]
-        C4["HTML5 Canvas Video NLE + Web Audio API Waveforms"]
-        C5["WebSocket Real-Time Chat & Hand-Raise Queue"]
+    subgraph Layer1 ["Layer 1: Presentation Layer"]
+        C1["Web Clients (Student, Teacher, Admin — HTML5, WebRTC, WebSocket, Turbo 8)"]
+        C2["Camera Sources (Campus RTSP IP Cameras & Teacher Phone IP Webcam / DroidCam)"]
     end
 
-    subgraph Tier2 ["Tier 2: Network, Security & Gateway Tier"]
-        GW1["Nginx Reverse Proxy & TLS Termination (Ports 80 / 443)"]
-        GW2["Daphne ASGI Server (HTTP & WebSockets wss:// on Port 8002)"]
-        GW3["LiveKit WebRTC SFU (Port 7880 / 7881 / 7882 & 50000-50200 UDP)"]
-        GW4["Daphne Dedicated Camera AI Gateway (Port 8008)"]
+    subgraph Layer2 ["Layer 2: Application Layer"]
+        GW1["Nginx Proxy (:443 TLS, staticfiles/ & media proxy, /livekit-proxy/, /feed/)"]
+        GW2["LiveKit SFU (:7880 WS, :7881 TCP, :7882 UDP — 3-Layer Simulcast 180p/360p/720p)"]
+        GW3["Django Core (Daphne ASGI :8002–:8007 — 11 Apps, 57 Custom Models, 622 URL Routes)"]
+        GW4["Camera Gateway (Daphne ASGI + OpenCV :8008, HMAC-Signed — RTSP & Headcount)"]
     end
 
-    subgraph Tier3 ["Tier 3: Core Application & Microservice Tier"]
-        APP1["accounts & common: Granular RBAC, OTP Auth, Rate Limiting, Audit"]
-        APP2["academics, course_materials & meetings: Courses, Digital Library, LiveKit Rooms"]
-        APP3["attendance: YuNet & SFace AI Pipeline, Engagement & Async Face Worker"]
-        APP4["cameras & streaming_service: RTSP & Mobile Ingestion, Headcount Engine"]
-        APP5["video_editing & videos: Modular NLE Studio, HLS & Range Streaming"]
-        APP6["assignments: Homework Submissions, Anti-Cheat Quizzes"]
-        APP7["rag_assistant: Semantic Chunking, Hybrid Gemini / Ollama Vector Retrieval"]
-        APP8["Celery Distributed Task Fleet + monitoring/celery_health.py (Redis Broker)"]
+    subgraph Layer3 ["Layer 3: Processing Layer"]
+        ENG1["Face Recognition (YuNet Detector, SFace 128-D Embedding, ROI/Motion Liveness)"]
+        ENG2["Hybrid RAG & AI (Gemini / Ollama :11434 — SSE RAG & Audio Session Summary)"]
+        ENG3["Celery Workers & Beat (Proxy, Waveform, Export, RAG Index, AI Summary)"]
+        ENG4["EduMiCompressionService (FFmpeg, FFprobe, Pillow — WebP, H.265, H.264 Proxy, GOP)"]
     end
 
-    subgraph Tier4 ["Tier 4: AI & Multimedia Processing Engines"]
-        ENG1["OpenCV DNN (YuNet 320x320 + SFace 128-D + HOG/Haar Fusion)"]
-        ENG2["FFmpeg 6+ Filtergraph Compiler & Dynamic GOP Transcoder"]
-        ENG3["Hybrid AI Engine (Google Gemini SSE + Ollama nomic-embed-text / phi)"]
-        ENG4["EduMiCompressionService (WebP, H.265 CRF 28/32, Faststart)"]
+    subgraph Layer4 ["Layer 4: Data Layer"]
+        DB1[("PostgreSQL 15+ (:5432) + SQLite3 Fallback — Users, Courses, Attendance, Vectors")]
+        CACHE[("Redis 7 (:6379) — Channels, Celery Broker, Rate Limiting, Session Cache")]
+        FS[("Media Store — H.265 Archives, H.264 Lectures, WebP Images, Editor Proxies")]
     end
 
-    subgraph Tier5 ["Tier 5: Persistence & Storage Tier"]
-        DB1[("PostgreSQL 15+ Relational DB (Production)")]
-        DB2[("SQLite3 Failover DB (Resilient Fallback)")]
-        CACHE[("Redis 7: Channel Layer, Cache, Celery Broker")]
-        FS[("Media Storage: Encrypted Vectors, Transcoded MP4, WebP Assets")]
-    end
-
-    Tier1 --> Tier2
-    Tier2 --> Tier3
-    Tier3 --> Tier4
-    Tier3 --> Tier5
-    Tier4 --> Tier5
+    C1 <-->|"WebRTC (UDP 7882)"| GW2
+    C1 <-->|"HTTPS / WSS"| GW1
+    C2 -->|"RTSP / HTTP"| GW4
+    GW1 <-->|"WSS :7880"| GW2
+    GW1 <-->|"HTTP / WSS"| GW3
+    GW1 -->|"MJPEG /feed/"| GW4
+    GW3 <-->|"HMAC"| GW4
+    GW3 -->|"in-process calls"| ENG1
+    GW3 -->|"in-process calls"| ENG2
+    GW3 -->|"task queue"| ENG3
+    GW4 -->|"recording"| ENG4
+    ENG3 --> ENG4
+    ENG1 <-->|"encrypted embeddings"| DB1
+    ENG2 <-->|"chunk vectors"| DB1
+    ENG3 <-->|"broker"| CACHE
+    ENG4 -->|"media files"| FS
+    GW3 <--> DB1
+    GW3 <--> CACHE
 ```
 
-### Tier Detailed Breakdown:
-- **Tier 1 (Client Edge):** Standard modern web browsers require zero plugins. Native browser APIs (`navigator.mediaDevices`, WebRTC `RTCPeerConnection`, HTML5 `<canvas>`, Web Audio `AudioContext`, Hotwired Turbo 8, and `face-api.js`) execute pre-processing and role-isolated CSS/JS bundles directly on client hardware.
-- **Tier 2 (Network & Gateway):** Nginx terminates SSL/TLS, applies Gzip/Brotli compression, serves `X-Accel-Redirect` internal media, and proxies incoming connections. Daphne handles ASGI HTTP requests and persistent WebSocket connections (`/ws/` and `/livekit-proxy/`). LiveKit SFU routes real-time UDP media packets. A dedicated Daphne ASGI gateway (`streaming_service/serve.py`) runs on port `8008` to decouple OpenCV computer vision and async MJPEG streaming from the core web event loop.
-- **Tier 3 (Application & Microservices):** Django 4.2.9 LTS coordinates business logic, authentication, ORM queries, and model operations across 11 custom Django apps. Celery workers asynchronously execute time-intensive media rendering, bulk CSV onboarding, document parsing, and 5-minute worker health probes (`monitoring/celery_health.py`) backed by Redis.
-- **Tier 4 (Processing Engines):** OpenCV DNN executes face detection and biometric feature extraction using Apache 2.0 YuNet and SFace models. FFmpeg 6+ compiles non-destructive video timelines, produces waveforms, and generates multi-quality renditions. Google Gemini and/or local Ollama provide AI embeddings and grounded LLM inference.
-- **Tier 5 (Persistence & Storage):** Primary transactional storage in PostgreSQL with native relational integrity, with automated TCP-probed fallback to SQLite3. Redis stores WebSocket channel state, cache entries, and resilient `common.sessions.SessionStore` sessions. The filesystem stores uploaded media, H.265 archived lectures, WebP images, and Fernet-encrypted biometric vectors.
+### Layer Detailed Breakdown:
+- **Layer 1 (Presentation Layer):** Modern browsers (`navigator.mediaDevices`, WebRTC `RTCPeerConnection`, HTML5 `<canvas>`, Web Audio `AudioContext`, Hotwired Turbo 8, and `face-api.js`) render role-isolated CSS/JS bundles directly on student, teacher, and admin devices, while campus RTSP IP cameras and teacher smartphones push physical/mobile video feeds.
+- **Layer 2 (Application Layer):** Nginx (`:443`) handles TLS termination, static/media serving, `/livekit-proxy/` (`:7880` WSS signaling), and `/feed/` camera proxies; LiveKit SFU forwards 3-layer SVC WebRTC streams (`:7880–:7882`); Daphne ASGI (`:8002–:8007`) powers Django Core across 11 custom apps / 57 custom models / 622 routes; and the isolated Daphne + OpenCV Camera Gateway (`:8008`, HMAC-signed) handles RTSP decoding and crowd headcounts.
+- **Layer 3 (Processing Layer):** YuNet + SFace neural networks handle biometric verification and liveness; Hybrid RAG & AI (`Gemini` / `Ollama :11434`) powers grounded syllabus Q&A and lightweight audio session transcription/summaries; Celery workers + Beat run background transcoding, RAG indexing, CSV imports, and 5-minute health checks; and `EduMiCompressionService` drives FFmpeg/FFprobe/Pillow pipelines.
+- **Layer 4 (Data Layer):** PostgreSQL 15+ (`:5432`) with automatic TCP-probed SQLite3 fallback stores relational data, encrypted biometric vectors, and RAG embeddings; Redis 7 (`:6379`) powers Channels pub/sub, Celery queues, rate limiting, and `common.sessions.SessionStore`; and the Media Store holds H.265 archives, H.264 proxies/lectures, and WebP assets.
 
 ---
 
@@ -697,7 +683,7 @@ This architecture achieves a **2.5x–4.5x transcode speedup** and reduces peak 
 | Service Component | Port / Protocol | Transport | Process / Daemon | Primary Function |
 |---|---|---|---|---|
 | **Nginx HTTPS Edge Proxy** | `80` / `443` | TCP / TLS | Nginx | TLS termination, `X-Accel-Redirect`, forged Host `444` drop, rate limiting |
-| **Daphne ASGI Core Pool** | `8002` *(Dev)* / `8002–8007` *(Linux)* | TCP / HTTP / WS | Daphne ASGI (`edumi-auth`..`edumi-video`) | Main web interface, REST APIs, Channels WebSockets (620 URL routes) |
+| **Daphne ASGI Core Pool** | `8002` *(Dev)* / `8002–8007` *(Linux)* | TCP / HTTP / WS | Daphne ASGI (`edumi-auth`..`edumi-video`) | Main web interface, REST APIs, Channels WebSockets (622 URL routes) |
 | **LiveKit SFU Signaling** | `7880` | TCP / HTTP | LiveKit Server (`edumi-livekit`) | WebRTC room joins, token verification, signaling |
 | **LiveKit SFU WebRTC RTC**| `7881` | TCP / TLS | LiveKit Server | WebRTC ICE/TCP fallback |
 | **LiveKit UDP Media Ports**| `7882` / `50000–50200` | UDP | LiveKit Server | Real-time WebRTC audio, video, and screen tracks |

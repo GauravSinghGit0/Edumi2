@@ -140,9 +140,31 @@ class MeetingChat(models.Model):
 
 
 class MeetingSummary(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('processing', 'Processing'),
+        ('completed', 'Completed'),
+        ('failed', 'Failed'),
+    ]
+
     meeting = models.OneToOneField(Meeting, on_delete=models.CASCADE, related_name='summary')
-    summary_text = models.TextField()
-    key_points = models.JSONField(default=list)
+    summary_text = models.TextField(blank=True, default='')
+    key_points = models.JSONField(default=list, blank=True)
+    topics_covered = models.JSONField(default=list, blank=True)
+    action_items = models.JSONField(default=list, blank=True)
+    questions_raised = models.JSONField(default=list, blank=True)
+    transcript = models.TextField(blank=True, default='')
+    source_recording = models.ForeignKey(
+        'cameras.CameraRecording',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='meeting_summaries',
+    )
+    ai_engine = models.CharField(max_length=64, blank=True, default='')
+    generation_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='completed')
+    error_message = models.TextField(blank=True, default='')
+    metrics_snapshot = models.JSONField(default=dict, blank=True)
     generated_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

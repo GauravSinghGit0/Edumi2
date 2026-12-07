@@ -70,7 +70,7 @@ Start here for deep architectural blueprints, full data dictionaries, and step-b
 
 | Document | Audience | What You Will Find |
 |---|---|---|
-| 🏛️ **[System Architecture & Engineering Blueprint](docs/SYSTEM_ARCHITECTURE.md)** | Architects, Senior Devs, DevOps | 5-tier architecture, network & port topology, subsystem sequence diagrams, 63-model ER diagram, dual-DB failover, security matrix, hardware sizing, and log telemetry. |
+| 🏛️ **[System Architecture & Engineering Blueprint](docs/SYSTEM_ARCHITECTURE.md)** | Architects, Senior Devs, DevOps | 4-layer architecture (Presentation, Application, Processing, Data), network & port topology, sequence diagrams, 57 custom / 63 total ORM models, dual-DB failover, and telemetry. |
 | 🎓 **[Full Software Engineering & System Report](docs/EDUMI_FULL_SOFTWARE_REPORT.md)** | Evaluators, Tech Leads, New Devs | Exhaustive technical report covering all 11 Django apps + 3 core/edge packages, 57 custom / 63 total ORM models, mathematical formulations, compression benchmarks, and 205/205 test verification. |
 | 🧑‍💻 **[New Developer Onboarding & Continuation Guide](docs/DEVELOPER_GUIDE.md)** | New Developers & Beginners | Practical codebase walkthrough: request lifecycle, how apps connect, how to add new views/models/tasks/WebSockets, frontend CSS/JS bundles, debugging logs, and test execution. |
 
@@ -156,32 +156,14 @@ EduMi runs directly inside a campus **Local Area Network (LAN)** or sovereign pr
 
 ## 🏗️ System Architecture Overview
 
-```mermaid
-flowchart TD
-    Client["Client Browsers & RTSP/Mobile Cameras<br/>(WebRTC, WSS, HTTPS, RTSP/MJPEG)"]
-    Nginx["Nginx Reverse Proxy & SSL Termination<br/>(Ports 80 / 443 — Gzip/Brotli, X-Accel-Redirect, Rate Limits)"]
-    Daphne["Daphne ASGI Application Core<br/>(:8002 Dev | :8002–:8007 Prod Pool)"]
-    LiveKit["LiveKit WebRTC SFU<br/>(:7880 WS, :7881 TCP, :7882 UDP)"]
-    CamGW["Camera Gateway Microservice<br/>(Daphne ASGI :8008 — OpenCV + MJPEG + Headcount)"]
-    Celery["Celery 5.3 Workers & Beat<br/>(FFmpeg NLE, Transcoding, RAG, Health Probes)"]
-    Redis[("Redis 7<br/>(Channels, Broker, Cache, Sessions)")]
-    DB[("PostgreSQL 15+ Primary<br/>(Auto-Fallback to SQLite3)")]
+<div align="center">
 
-    Client -->|HTTPS / WSS| Nginx
-    Client -->|WebRTC RTP/RTCP :7882 UDP| LiveKit
-    Client -->|RTSP / HTTP Streams| CamGW
-    Nginx -->|"/" & "/ws/"| Daphne
-    Nginx -->|"/livekit-proxy/"| LiveKit
-    Nginx -->|"/cameras/*/feed/"| CamGW
-    Daphne <--> Redis
-    Daphne <--> DB
-    Daphne -->|Task Dispatch| Redis
-    Redis --> Celery
-    Celery --> DB
-    CamGW --> DB
-```
+<img src="static/images/edumi_architecture.svg" alt="EduMi 4-Tier System Architecture Diagram" width="760" />
 
-> For the complete 5-tier blueprint, sequence diagrams, and 63-model Entity-Relationship diagram, see [`docs/SYSTEM_ARCHITECTURE.md`](docs/SYSTEM_ARCHITECTURE.md).
+<br/>
+<sub><em>EduMi Four-Tier Layered Component &amp; Deployment Architecture Overview (11 Django apps, 57 custom models, 622 URL routes)</em></sub>
+
+</div>
 
 ---
 
@@ -412,36 +394,14 @@ Edumi2/
 
 EduMi enforces a 3-tier user model (`admin`, `teacher`, `student`) combined with a **7-flag granular `AdminRole` matrix** (`manage_users`, `manage_courses`, `manage_sessions`, `view_audit`, `manage_settings`, `manage_cameras`, `export_data`):
 
-```
-                      ┌──────────────────────────────────────────────┐
-                      │          Super Admin (Full Access)           │
-                      │         (All 7 AdminRole Flags True)         │
-                      └──────────────────────┬───────────────────────┘
-                                             │
-         ┌───────────────────────────────────┼───────────────────────────────────┐
-         │                                   │                                   │
-┌────────▼──────────────┐         ┌──────────▼──────────┐             ┌──────────▼──────────┐
-│    Academic Admin     │         │ Attendance Auditor  │             │      IT Admin       │
-├───────────────────────┤         ├─────────────────────┤             ├─────────────────────┤
-│• manage_courses       │         │• view_audit         │             │• manage_cameras      │
-│• manage_sessions      │         │• export_data        │             │• manage_settings     │
-│• manage_users         │         │• Attendance Reports │             │• view_audit         │
-│• export_data          │         │• Review Biometrics  │             │• System Health      │
-└───────────────────────┘         └─────────────────────┘             └─────────────────────┘
-         │                                   │                                   │
-         └───────────────────────────────────┼───────────────────────────────────┘
-                                             │
-                        ┌────────────────────┴────────────────────┐
-                        │                                         │
-          ┌─────────────▼─────────────┐             ┌─────────────▼─────────────┐
-          │          Teacher          │             │          Student          │
-          │  • Create Classrooms      │             │  • Join Approved Classes  │
-          │  • Host LiveKit Rooms     │             │  • Complete Face Setup    │
-          │  • Manage Materials & RAG │             │  • Attend Live Sessions   │
-          │  • Assignments & Quizzes  │             │  • Submit Work & Quizzes  │
-          │  • Video Editing Studio   │             │  • Watch Lectures & RAG   │
-          └───────────────────────────┘             └───────────────────────────┘
-```
+<div align="center">
+
+<img src="static/images/edumi_rbac.svg" alt="EduMi User Roles and Granular RBAC Hierarchy" width="760" />
+
+<br/>
+<sub><em>EduMi Role-Based Access Control (RBAC) Hierarchy &amp; 7-Flag AdminRole Matrix</em></sub>
+
+</div>
 
 ---
 

@@ -240,4 +240,178 @@ class ClassroomReadableUrlAndTitleTests(TestCase):
         self.assertEqual(resp.context['classroom'].id, other.id)
 
 
+@override_settings(SESSION_ENGINE='django.contrib.sessions.backends.db')
+class MeetingSummaryAndTranscriptionTests(TestCase):
+    def setUp(self):
+        from academics.models import ClassroomMembership
+        self.client = Client()
+        self.teacher = User.objects.create_user(
+            username='sum_teacher', password='password123', first_name='Grace', last_name='Hopper'
+        )
+        self.teacher.userprofile.user_type = 'teacher'
+        self.teacher.userprofile.save()
+
+        self.student = User.objects.create_user(username='sum_student', password='password123')
+        self.student.userprofile.user_type = 'student'
+        self.student.userprofile.save()
+
+        self.outsider = User.objects.create_user(username='sum_outsider', password='password123')
+        self.outsider.userprofile.user_type = 'student'
+        self.outsider.userprofile.save()
+
+        self.classroom = Classroom.objects.create(
+            title='Compilers', teacher=self.teacher, class_code='CMP101', password='pass'
+        )
+        ClassroomMembership.objects.create(classroom=self.classroom, student=self.student, status='approved')
+
+        self.meeting = Meeting.objects.create(
+            classroom=self.classroom,
+            title='Lexical Analysis',
+            teacher=self.teacher,
+            meeting_type='classroom',
+            meeting_code='COMP101',
+            scheduled_time=timezone.now(),
+            duration_minutes=45,
+            status='ended',
+        )
+
+    def test_summary_page_displays_analytics_and_blocks_outsiders(self):
+        from attendance.models import AttendanceRecord, EngagementReport
+        from meetings.models import MeetingChat, MeetingParticipant
+
+        MeetingParticipant.objects.create(
+            meeting=self.meeting, user=self.student, is_active=False, total_duration_seconds=1800
+        )
+        AttendanceRecord.objects.create(
+            student=self.student,
+            meeting=self.meeting,
+            classroom=self.classroom,
+            date=timezone.now().date(),
+            status='present',
+            verification_method='face_recognition',
+            face_match_confidence=0.92,
+        )
+        EngagementReport.objects.create(
+            meeting=self.meeting,
+            classroom=self.classroom,
+            teacher=self.teacher,
+            class_engagement_score=88.5,
+            student_data=[{
+                'user_id': self.student.id,
+                'name': 'sum_student',
+                'dominant_emotion': 'focused',
+                'engagement_score': 88.5,
+                'attention_score': 88.5,
+            }],
+        )
+        MeetingChat.objects.create(meeting=self.meeting, user=self.student, message='What is a DFA?')
+
+        # Enrolled student can access summary dashboard with live attendance & engagement
+        self.client.force_login(self.student)
+        resp = self.client.get(f'/meetings/summary/{self.meeting.meeting_code}/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, 'AI Summary Under Construction')
+        self.assertContains(resp, '88.5%')
+        self.assertContains(resp, '100.0%')
+        self.assertContains(resp, 'sum_student')
+
+        # Non-member student is denied
+        self.client.force_login(self.outsider)
+        resp_out = self.client.get(f'/meetings/summary/{self.meeting.meeting_code}/')
+        self.assertEqual(resp_out.status_code, 302)
+
+    def test_session_pages_share_classroom_navigation_and_tabs(self):
+        from common.templatetags.common_tags import is_active_nav
+        from django.test import RequestFactory
+        from django.urls import resolve
+
+        self.client.force_login(self.teacher)
+        for path, label in (
+            (f'/meetings/summary/{self.meeting.meeting_code}/', 'AI Summary'),
+            (f'/meetings/engagement-report/{self.meeting.meeting_code}/', 'Engagement'),
+            (f'/meetings/attendance/{self.meeting.meeting_code}/', 'Attendance'),
+        ):
+            resp = self.client.get(path)
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, 'app-breadcrumbs')
+            self.assertContains(resp, 'Compilers')
+            self.assertContains(resp, 'Classroom Hub')
+            self.assertContains(resp, label)
+
+        # Sidebar keeps My Classrooms highlighted when meeting belongs to a classroom
+        rf = RequestFactory()
+        req = rf.get(f'/meetings/summary/{self.meeting.meeting_code}/')
+        req.resolver_match = resolve(f'/meetings/summary/{self.meeting.meeting_code}/')
+        ctx = {'request': req, 'meeting': self.meeting}
+        self.assertEqual(is_active_nav(ctx, 'teacher_classrooms'), 'active')
+        self.assertEqual(is_active_nav(ctx, 'teacher_meetings'), '')
+
+    def test_generate_summary_with_audio_transcription_pipeline(self):
+        import os
+        import tempfile
+        from unittest.mock import patch
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from cameras.models import CameraRecording
+        from meetings.models import MeetingChat, MeetingSummary
+
+        MeetingChat.objects.create(meeting=self.meeting, user=self.student, message='Will DFA minimize cleanly?')
+        dummy_video = SimpleUploadedFile('rec.mp4', b'dummy-video-bytes', content_type='video/mp4')
+        recording = CameraRecording.objects.create(
+            teacher=self.teacher,
+            classroom=self.classroom,
+            meeting=self.meeting,
+            title='Recording: Lexical Analysis',
+            video_file=dummy_video,
+            recording_status='completed',
+        )
+
+        # Student cannot trigger summary generation
+        self.client.force_login(self.student)
+        forbidden = self.client.post(f'/meetings/summary/{self.meeting.meeting_code}/generate/')
+        self.assertEqual(forbidden.status_code, 403)
+
+        # Teacher triggers generation with mocked audio extraction & transcription/synthesis
+        tmp_chunk = tempfile.NamedTemporaryFile(suffix='.mp3', delete=False)
+        tmp_chunk.write(b'ID3' + b'\x00' * 1024)
+        tmp_chunk.close()
+        try:
+            self.client.force_login(self.teacher)
+            ai_cfg = {'gemini_api_key': 'test-gemini-key', 'gemini_model': 'gemini-2.0-flash', 'llm_url': '', 'embedding_url': ''}
+            with patch('rag_assistant.services.get_ai_config', return_value=ai_cfg), \
+                 patch('meetings.summary_service.extract_lightweight_audio_chunks', return_value=[tmp_chunk.name]), \
+                 patch('meetings.summary_service._transcribe_chunks_gemini', return_value=('[00:05] Today we cover DFAs and NFAs.', 'gemini:gemini-2.0-flash')), \
+                 patch('meetings.summary_service._gemini_generate_content', return_value='{"summary_text": "Covered DFA minimization and NFA conversion.", "key_points": ["DFA states explained"], "topics_covered": ["DFA", "NFA"], "questions_raised": ["Will DFA minimize cleanly?"], "action_items": ["Complete worksheet 1"]}'):
+                resp = self.client.post(
+                    f'/meetings/summary/{self.meeting.meeting_code}/generate/',
+                    data='{"include_audio": true}',
+                    content_type='application/json',
+                )
+            self.assertEqual(resp.status_code, 200)
+            payload = resp.json()
+            self.assertEqual(payload['status'], 'success')
+            self.assertEqual(payload['summary']['summary_text'], 'Covered DFA minimization and NFA conversion.')
+            self.assertIn('[00:05] Today we cover DFAs and NFAs.', payload['summary']['transcript'])
+
+            summary_obj = MeetingSummary.objects.get(meeting=self.meeting)
+            self.assertEqual(summary_obj.source_recording_id, recording.id)
+            self.assertEqual(summary_obj.topics_covered, ['DFA', 'NFA'])
+            self.assertIn('gemini', summary_obj.ai_engine)
+
+            # Rendered summary page shows the AI summary, topics, Q&A, action items, and transcript
+            page = self.client.get(f'/meetings/summary/{self.meeting.meeting_code}/')
+            self.assertEqual(page.status_code, 200)
+            self.assertContains(page, 'Covered DFA minimization and NFA conversion.')
+            self.assertContains(page, '[00:05] Today we cover DFAs and NFAs.')
+            self.assertContains(page, 'Complete worksheet 1')
+        finally:
+            if os.path.exists(tmp_chunk.name):
+                os.remove(tmp_chunk.name)
+            try:
+                if recording.video_file and os.path.exists(recording.video_file.path):
+                    os.remove(recording.video_file.path)
+            except Exception:
+                pass
+
+
+
 

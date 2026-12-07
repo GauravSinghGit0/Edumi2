@@ -463,8 +463,18 @@ def livekit_token(request, meeting_code):
 @login_required
 def meeting_attendance(request, meeting_code):
     """Teacher views detailed per-participant attendance for a meeting."""
-    meeting = get_object_or_404(Meeting, meeting_code=meeting_code)
-    if meeting.teacher != request.user and not request.user.is_superuser:
+    from meetings.services import build_session_breadcrumbs
+
+    meeting = get_object_or_404(
+        Meeting.objects.select_related('classroom', 'teacher', 'teacher__userprofile'),
+        meeting_code=meeting_code,
+    )
+    user_is_admin = is_admin(request.user)
+    is_teacher_host = (
+        meeting.teacher_id == request.user.id
+        or (meeting.classroom_id and meeting.classroom.teacher_id == request.user.id)
+    )
+    if not (is_teacher_host or user_is_admin):
         return render(request, 'error.html', {'message': 'Permission denied'})
 
     participants = meeting.participants.all().select_related('user').prefetch_related('attendance_logs')
@@ -495,23 +505,133 @@ def meeting_attendance(request, meeting_code):
     live_count = sum(1 for p in participants if p.is_active)
 
     return render(request, 'meetings/attendance/attendance_report.html', {
-        'meeting': meeting, 'participants': participants, 'participant_data': participant_data,
+        'meeting': meeting,
+        'participants': participants,
+        'participant_data': participant_data,
         'live_count': live_count,
+        'breadcrumbs': build_session_breadcrumbs(meeting, request.user, 'Attendance'),
+        'is_teacher': bool(is_teacher_host or user_is_admin),
+        'active_session_tab': 'attendance',
     })
 
 
 @login_required
 def meeting_summary(request, meeting_code):
-    """View AI-generated summary for a meeting."""
-    meeting = get_object_or_404(Meeting, meeting_code=meeting_code)
-    is_teacher = meeting.teacher == request.user
-    is_admin = request.user.is_superuser
-    if not (is_teacher or is_admin):
-        if not MeetingParticipant.objects.filter(meeting=meeting, user=request.user).exists():
+    """View AI-generated summary, recording transcript, attendance, and engagement metrics for a meeting."""
+    from meetings.services import build_session_breadcrumbs
+    from meetings.summary_service import (
+        collect_meeting_analytics,
+        find_meeting_recording,
+        get_eligible_recordings_for_meeting,
+    )
+
+    meeting = get_object_or_404(
+        Meeting.objects.select_related('classroom', 'teacher', 'teacher__userprofile'),
+        meeting_code=meeting_code,
+    )
+    user_is_admin = is_admin(request.user)
+    is_teacher = (
+        meeting.teacher_id == request.user.id
+        or (meeting.classroom_id and meeting.classroom.teacher_id == request.user.id)
+    )
+    if not (is_teacher or user_is_admin):
+        is_participant = MeetingParticipant.objects.filter(meeting=meeting, user=request.user).exists()
+        is_enrolled = (
+            meeting.classroom_id
+            and ClassroomMembership.objects.filter(
+                classroom_id=meeting.classroom_id,
+                student=request.user,
+                status='approved',
+            ).exists()
+        )
+        if not (is_participant or is_enrolled):
             messages.error(request, 'You do not have permission to view this summary')
             return redirect('student_meetings')
-    summary = MeetingSummary.objects.filter(meeting=meeting).first()
-    return render(request, 'meetings/live/meeting_summary.html', {'meeting': meeting, 'summary': summary})
+
+    summary = MeetingSummary.objects.filter(meeting=meeting).select_related('source_recording').first()
+    analytics = collect_meeting_analytics(meeting, ensure_engagement=True)
+    matched_recording = (
+        summary.source_recording
+        if (summary and summary.source_recording_id)
+        else find_meeting_recording(meeting)
+    )
+    available_recordings = get_eligible_recordings_for_meeting(meeting) if (is_teacher or user_is_admin) else []
+
+    return render(request, 'meetings/live/meeting_summary.html', {
+        'meeting': meeting,
+        'summary': summary,
+        'analytics': analytics,
+        'meeting_info': analytics['meeting_info'],
+        'attendance': analytics['attendance'],
+        'engagement': analytics['engagement'],
+        'matched_recording': matched_recording,
+        'available_recordings': available_recordings,
+        'can_generate': bool(is_teacher or user_is_admin),
+        'is_teacher': bool(is_teacher or user_is_admin),
+        'breadcrumbs': build_session_breadcrumbs(meeting, request.user, 'AI Summary'),
+        'active_session_tab': 'summary',
+    })
+
+
+@login_required
+@require_http_methods(["POST"])
+def generate_meeting_summary_view(request, meeting_code):
+    """Generate or regenerate AI summary + lightweight audio transcription for a meeting."""
+    from meetings.summary_service import generate_and_save_meeting_summary
+
+    meeting = get_object_or_404(Meeting.objects.select_related('classroom', 'teacher'), meeting_code=meeting_code)
+    user_is_admin = is_admin(request.user)
+    is_teacher = (
+        meeting.teacher_id == request.user.id
+        or (meeting.classroom_id and meeting.classroom.teacher_id == request.user.id)
+    )
+    if not (is_teacher or user_is_admin):
+        return JsonResponse({'status': 'error', 'message': 'Only the instructor or an admin can generate summaries.'}, status=403)
+
+    recording_id = None
+    include_audio = True
+    try:
+        if request.content_type and 'application/json' in request.content_type:
+            body = json.loads(request.body.decode('utf-8') or '{}')
+            recording_id = body.get('recording_id') or None
+            if 'include_audio' in body:
+                include_audio = bool(body.get('include_audio'))
+        else:
+            recording_id = request.POST.get('recording_id') or None
+            if 'include_audio' in request.POST:
+                include_audio = str(request.POST.get('include_audio')).lower() not in ('0', 'false', 'no')
+    except Exception:
+        pass
+
+    if recording_id is not None:
+        try:
+            recording_id = int(recording_id)
+        except (TypeError, ValueError):
+            recording_id = None
+
+    try:
+        summary_obj = generate_and_save_meeting_summary(
+            meeting_id=meeting.id,
+            recording_id=recording_id,
+            include_audio=include_audio,
+        )
+        return JsonResponse({
+            'status': 'success',
+            'summary': {
+                'summary_text': summary_obj.summary_text,
+                'key_points': summary_obj.key_points,
+                'topics_covered': summary_obj.topics_covered,
+                'questions_raised': summary_obj.questions_raised,
+                'action_items': summary_obj.action_items,
+                'transcript': summary_obj.transcript,
+                'ai_engine': summary_obj.ai_engine,
+                'generated_at': timezone.localtime(summary_obj.generated_at).strftime('%b %d, %Y %I:%M %p'),
+                'source_recording_title': summary_obj.source_recording.title if summary_obj.source_recording else '',
+                'source_recording_id': summary_obj.source_recording_id,
+            },
+        })
+    except Exception as exc:
+        return JsonResponse({'status': 'error', 'message': str(exc)}, status=500)
 
 
 @login_required

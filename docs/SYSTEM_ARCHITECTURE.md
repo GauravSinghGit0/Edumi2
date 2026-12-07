@@ -1,18 +1,9 @@
 # 🏛️ EduMi — Enterprise System Architecture & Engineering Blueprint
 
-> **System Designation:** EduMi Academic Operating System  
-> **Architecture Version:** 3.1.0 (Current Production Enterprise Release)  
-> **Primary Technology Stack:** Python 3.11+, Django 4.2.9 LTS (ASGI / Daphne), LiveKit WebRTC SFU, OpenCV DNN (YuNet + SFace), FFmpeg 6+, Redis 7, PostgreSQL 15+ (with SQLite3 Resilient Fallback), Celery 5.3 + Beat, WhiteNoise + Hotwired Turbo 8  
-> **Coursework & Compliance:** SIV864 / CSM 011 Special Module on Multimedia Processing & Communication (DEI & IIT Delhi) | DPDP Act (2023) | FERPA | GDPR  
-> **Repository:** `d:\Edumi2` | **Status:** Production Ready | 205/205 Tests Passing (100% OK)
-> **Related Docs:** [Main README](../README.md) · [Full Software Report](EDUMI_FULL_SOFTWARE_REPORT.md) · [Developer Onboarding Guide](DEVELOPER_GUIDE.md)
-
----
-
 ## 📑 Master Architecture Table of Contents
 
 1. [Executive Architectural Summary & System Philosophy](#1-executive-architectural-summary--system-philosophy)
-2. [Global 5-Tier System Architecture](#2-global-5-tier-system-architecture)
+2. [Global 4-Layer System Architecture](#2-global-4-layer-system-architecture)
 3. [Network & Communications Topology](#3-network--communications-topology)
 4. [Subsystem Deep-Dive & Modular Architecture (All Modules)](#4-subsystem-deep-dive--modular-architecture-all-modules)
    - 4.1 [Core ASGI Routing, Gateway & Middleware (`edumi_core/`)](#41-core-asgi-routing-gateway--middleware-edumi_core)
@@ -89,85 +80,16 @@ Academic institutions operate under extreme operational friction when managing d
 
 ---
 
-## 2. Global 5-Tier System Architecture
+## 2. Global 4-Layer System Architecture
 
-EduMi is structured into five distinct, decoupled architectural tiers designed for high concurrency, zero-downtime fault isolation, and sub-second media delivery:
+EduMi is structured into **four cleanly decoupled architectural layers** matching [edumi_architecture.svg](../static/images/edumi_architecture.svg) (ISO/IEC/IEEE 42010 component-and-connector viewpoint):
+
+1. **Presentation Layer** — Browser clients (`Web clients`: Student, Teacher, Admin via HTML5, WebRTC, WebSockets, Hotwired Turbo 8) and physical/mobile ingress (`Camera sources`: RTSP IP cameras, IP Webcam / DroidCam).
+2. **Application Layer** — Ingress & real-time routing (`Nginx proxy` `:443`, `LiveKit SFU` `:7880/:7881/:7882`, `Django core` Daphne ASGI `:8002–:8007` with 11 apps / 57 custom models / 622 routes, and `Camera gateway` Daphne + OpenCV `:8008` HMAC-signed).
+3. **Processing Layer** — AI, computer vision & async media pipelines (`Face recognition` YuNet + SFace, `Hybrid RAG & AI` Gemini / Ollama `:11434` SSE & audio summary, `Celery workers` + Beat, and the shared `EduMiCompressionService` via FFmpeg/FFprobe/Pillow).
+4. **Data Layer** — Persistent & in-memory state (`PostgreSQL 15+ :5432` with automated SQLite3 fallback, `Redis 7 :6379`, and `Media store`).
 
 ![EduMi System Architecture Diagram](../static/images/edumi_architecture.svg)
-
-```mermaid
-flowchart TD
-    %% TIER 1: CLIENT LAYER
-    subgraph TIER_1 ["Tier 1: Client Presentation Layer (Cross-Platform)"]
-        BrowserStudent["Student Browser / Mobile Device<br/>(Chrome / Safari / Firefox)"]
-        BrowserTeacher["Teacher Laptop / Studio Podium<br/>(Classroom Control & Video NLE)"]
-        BrowserAdmin["Administrator Workstation<br/>(System Telemetry & User Audit)"]
-        MobileCam["Teacher Smartphone Camera<br/>(IP Webcam / DroidCam - RTSP)"]
-        RTSPCam["Campus Overhead IP Cameras<br/>(H.264 / H.265 RTSP Streams)"]
-    end
-
-    %% TIER 2: EDGE & INGRESS PROXY LAYER
-    subgraph TIER_2 ["Tier 2: Edge & Ingress Proxy Layer"]
-        Nginx["Nginx Reverse Proxy & SSL Termination<br/>(Ports 443 / 8002 HTTPS & WSS)"]
-        StaticCache["Static & WebP Asset Cache<br/>(WhiteNoise Offline Manifest Storage)"]
-    end
-
-    %% TIER 3: CORE APPLICATION & REALTIME LAYER
-    subgraph TIER_3 ["Tier 3: Core Application & Real-Time ASGI Monolith"]
-        Daphne["Daphne ASGI Server<br/>(Port 8002 — Twisted Engine)"]
-        DjangoCore["Django 4.2.9 LTS Application Core<br/>(Business Logic & Identity Control)"]
-        ChannelLayers["Django Channels 4.0<br/>(WebSocket Consumer Protocols)"]
-        AppModules["Core Business Apps:<br/>accounts | academics | course_materials | meetings<br/>attendance | cameras | assignments | videos | video_editing | rag_assistant"]
-    end
-
-    %% TIER 4: EDGE MICROSERVICES & WORKERS
-    subgraph TIER_4 ["Tier 4: Edge Microservices & Asynchronous Engines"]
-        LiveKit["LiveKit WebRTC SFU Server<br/>(Ports 7880 Signaling / 7881 TCP / 7882 UDP)"]
-        CameraGateway["Camera Gateway Service<br/>(Daphne ASGI — Port 8008 — HMAC Secured)"]
-        CeleryFleet["Celery 5.3 Distributed Workers<br/>(Multi-threaded Task Execution + Health Beat)"]
-        OpenCVEngine["OpenCV DNN & CV Engine<br/>(YuNet + SFace + HOG/Haar Fusion)"]
-        FFmpegEngine["Unified Compression Engine<br/>(FFmpeg 6+ / Dynamic GOP Chunk Transcoder)"]
-        RagAIEngine["Hybrid RAG AI Engine<br/>(Google Gemini / Ollama nomic-embed-text + phi)"]
-    end
-
-    %% TIER 5: PERSISTENCE & IN-MEMORY LAYER
-    subgraph TIER_5 ["Tier 5: Persistence & In-Memory Data Layer"]
-        PostgresDB[("Primary Database:<br/>PostgreSQL 15+ Enterprise Tier")]
-        SQLiteFallback[("Zero-Downtime Fallback:<br/>Local Resilient SQLite3 Engine")]
-        RedisStore[("In-Memory Datastore (Port 6379):<br/>• Redis Channel Layers<br/>• Celery Task Queue Broker<br/>• Sliding-Window Rate Limit Cache")]
-        DiskMedia[("Persistent Storage System:<br/>• Encrypted Biometric Vectors<br/>• H.265 Lecture Archives<br/>• 360p Fast Proxies & WebP Sprites")]
-    end
-
-    %% INTER-TIER CONNECTIONS
-    BrowserStudent & BrowserTeacher & BrowserAdmin -->|HTTPS :443 / :8002| Nginx
-    BrowserStudent & BrowserTeacher -->|WSS WebSockets| Nginx
-    BrowserStudent & BrowserTeacher -->|WebRTC RTP/RTCP :7882 UDP| LiveKit
-    MobileCam & RTSPCam -->|RTSP Feeds| CameraGateway
-
-    Nginx -->|Static File Cache Hits| StaticCache
-    Nginx -->|Dynamic HTTP & WSS Traffic| Daphne
-    Nginx -->|/livekit-proxy/| LiveKit
-    Nginx -->|/camera-service/| CameraGateway
-
-    Daphne --> DjangoCore
-    DjangoCore --> ChannelLayers
-    DjangoCore --> AppModules
-
-    DjangoCore -->|Health Probe & Queries| PostgresDB
-    DjangoCore -.->|Failover on Error| SQLiteFallback
-    DjangoCore -->|Session & Cache| RedisStore
-    ChannelLayers <-->|Pub/Sub Message Bus| RedisStore
-
-    AppModules -->|Async Job Dispatch| RedisStore
-    RedisStore -->|Task Queue Delivery| CeleryFleet
-    CeleryFleet --> FFmpegEngine
-    FFmpegEngine --> DiskMedia
-
-    CameraGateway --> OpenCVEngine
-    CameraGateway --> FFmpegEngine
-    AppModules --> OpenCVEngine
-    AppModules --> RagAIEngine
-```
 
 ---
 
@@ -238,7 +160,7 @@ The network architecture is explicitly optimized for asymmetric network conditio
 
 ## 4. Subsystem Deep-Dive & Modular Architecture (All Modules)
 
-EduMi consists of **11 Django application modules** plus **3 core/edge packages** (`edumi_core/`, `streaming_service/`, `monitoring/`), comprising **57 custom relational models** (**63 total ORM models** including Django built-ins) and **620 registered URL patterns**.
+EduMi consists of **11 Django application modules** plus **3 core/edge packages** (`edumi_core/`, `streaming_service/`, `monitoring/`), comprising **57 custom relational models** (**63 total ORM models** including Django built-ins) and **622 registered URL patterns**.
 
 ```
 Edumi2/
@@ -1002,17 +924,14 @@ Destroying test database for alias 'default'...
 
 ---
 
-## 🏛️ Summary Architecture Matrix
+## 🏛️ Summary 4-Layer Architecture Matrix
 
-| Architectural Layer | Core Technologies | Primary Responsibilities |
+| Architectural Layer | Core Components | Primary Responsibilities |
 |---|---|---|
-| **Presentation Tier** | HTML5, Modular CSS/JS Bundles, WhiteNoise, Hotwired Turbo 8, Canvas API, `face-api.js` | Role-isolated bundles (`admin`/`teacher`/`student`), zero-reload uploads, non-destructive timeline UX, client-side biometric pose guidance, anti-cheating telemetry. |
-| **Ingress & Proxy Tier** | Nginx Reverse Proxy, WhiteNoise, SSL/TLS | SSL termination, Gzip/Brotli compression, X-Accel-Redirect, static file caching, port multiplexing, reverse proxying. |
-| **Application Tier** | Python 3.11+, Django 4.2.9 LTS, Daphne (Twisted ASGI), Django Channels 4.0 | Business logic, relational ORM, WebSocket consumer routing, granular 7-flag RBAC, REST APIs. |
-| **Real-Time Media Tier** | LiveKit WebRTC SFU, Daphne ASGI Camera Gateway (Port 8008), OpenCV VideoCapture | Sub-second WebRTC audio/video conferencing, 3-layer SVC simulcast, RTSP & mobile camera ingestion, async MJPEG proxy. |
-| **Computer Vision Tier** | OpenCV DNN, YuNet ONNX, SFace ONNX (128-D), HOG + Haar Cascades | Pre-join biometric face verification, ROI variance & motion liveness verification, landmark attention estimation, real-time room head-counting. |
-| **Multimedia Processing Tier**| FFmpeg 6+, FFprobe, Pillow, Dynamic GOP Transcoder, Celery 5.3 | Domain-adaptive compression (WebP, H.265, 360p proxies), non-destructive filtergraph compilation, FastStart MP4 rendering, Celery Beat health checks. |
-| **Persistence Tier** | PostgreSQL 15+ Enterprise, SQLite3 Resilient Fallback, Redis 7 In-Memory | ACID multi-tenant relational persistence, automated TCP-probed fallback, Channels pub/sub, Celery broker, resilient `cached_db` sessions, rate limiting. |
+| **1. Presentation Layer** | Web clients (HTML5, WebRTC, WebSocket, Turbo 8, Canvas NLE, `face-api.js`) & Camera sources (RTSP IP / IP Webcam / DroidCam) | Role-isolated UI portals (`admin`/`teacher`/`student`), WebRTC A/V & live quizzes, client-side biometric capture, video timeline editing, camera ingestion. |
+| **2. Application Layer** | Nginx Proxy (`:443`), LiveKit SFU (`:7880–:7882`), Django Core (Daphne `:8002–:8007`, 11 apps, 57 custom models, 622 routes), Camera Gateway (`:8008`, HMAC) | TLS termination & static/media proxy, 3-layer SVC WebRTC routing, Django ORM/Channels/RBAC, RTSP decoding, async MJPEG feeds & crowd head counting. |
+| **3. Processing Layer** | Face Recognition (YuNet + SFace), Hybrid RAG & AI (Gemini / Ollama `:11434`), Celery Workers & Beat, `EduMiCompressionService` (FFmpeg/FFprobe/Pillow) | Biometric 128-D verification & liveness, grounded RAG Q&A, audio/recording session summaries, WebP/H.265/H.264 proxy transcoding, waveforms & exports. |
+| **4. Data Layer** | PostgreSQL 15+ (`:5432`) with SQLite3 fallback, Redis 7 (`:6379`), Media Store | ACID relational storage (users, courses, attendance, vectors), Channels pub/sub, Celery broker, sliding-window rate limits, compressed media & encrypted assets. |
 
 ---
 

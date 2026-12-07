@@ -626,15 +626,6 @@ def call_llm_stream_with_engine(prompt, system_prompt="", provider='auto'):
             print(f"[Ollama Fallback LLM Stream Error] {err}")
 
 
-def call_phi_llm_stream(prompt, system_prompt="", provider='auto'):
-    """
-    Generator that yields individual text tokens as they arrive from streaming API.
-    Delegates to call_llm_stream_with_engine.
-    """
-    for token, _ in call_llm_stream_with_engine(prompt, system_prompt=system_prompt, provider=provider):
-        yield token
-
-
 def call_phi_llm_with_engine(prompt, system_prompt="", provider='auto'):
     """Calls configured LLM with streaming payload aggregation and returns (answer, engine_name)."""
     tokens = []

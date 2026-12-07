@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="716" height="388" viewBox="0 0 716 388">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+
+<!-- Band 1: Root Governance -->
+<rect x="6" y="8" width="704" height="78" fill="#F4F4F4" stroke="#555" stroke-width="0.7" stroke-dasharray="4 2" />
+<rect x="6" y="8" width="20" height="78" fill="#D9D9D9" stroke="#555" stroke-width="0.7" />
+<text transform="translate(19,47.0) rotate(-90)" font-family="Times New Roman, Liberation Serif, serif" font-size="8.4" font-weight="bold" text-anchor="middle" letter-spacing="0.2">GOVERNANCE</text>
+
+<!-- Band 2: Admin Roles -->
+<rect x="6" y="118" width="704" height="110" fill="#F4F4F4" stroke="#555" stroke-width="0.7" stroke-dasharray="4 2" />
+<rect x="6" y="118" width="20" height="110" fill="#D9D9D9" stroke="#555" stroke-width="0.7" />
+<text transform="translate(19,173.0) rotate(-90)" font-family="Times New Roman, Liberation Serif, serif" font-size="8.4" font-weight="bold" text-anchor="middle" letter-spacing="0.2">ADMIN ROLES</text>
+
+<!-- Band 3: Portal Users -->
+<rect x="6" y="260" width="704" height="118" fill="#F4F4F4" stroke="#555" stroke-width="0.7" stroke-dasharray="4 2" />
+<rect x="6" y="260" width="20" height="118" fill="#D9D9D9" stroke="#555" stroke-width="0.7" />
+<text transform="translate(19,319.0) rotate(-90)" font-family="Times New Roman, Liberation Serif, serif" font-size="8.4" font-weight="bold" text-anchor="middle" letter-spacing="0.2">PORTAL USERS</text>
+
+<!-- Super Admin Root Card -->
+<rect x="126" y="16" width="486" height="62" fill="#D9D9D9" stroke="#000" stroke-width="1.6" />
+<text x="369.0" y="34.5" font-family="Times New Roman, Liberation Serif, serif" font-size="10.8" font-weight="bold" text-anchor="middle" fill="#000">Super Admin (Full Access)</text>
+<text x="369.0" y="50.0" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">All 7 AdminRole flags enabled (user_type = admin / is_superuser)</text>
+<text x="369.0" y="63.0" font-family="Times New Roman, Liberation Serif, serif" font-size="8.6" font-style="italic" text-anchor="middle" fill="#000">manage_users · manage_courses · manage_sessions · view_audit · manage_settings · manage_cameras · export_data</text>
+
+<!-- Admin Role Cards (3 columns across x=36..702) -->
+<rect x="36" y="126" width="206" height="94" fill="#fff" stroke="#000" stroke-width="0.8" />
+<line x1="36" y1="147" x2="242" y2="147" stroke="#555" stroke-width="0.6" />
+<text x="139.0" y="140.5" font-family="Times New Roman, Liberation Serif, serif" font-size="10.4" font-weight="bold" text-anchor="middle" fill="#000">Academic Admin</text>
+<text x="48" y="164" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• manage_courses (Curriculum)</text>
+<text x="48" y="177" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• manage_sessions (Live Rooms)</text>
+<text x="48" y="190" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• export_data (Academic Reports)</text>
+<text x="48" y="206" font-family="Times New Roman, Liberation Serif, serif" font-size="8.4" font-style="italic" text-anchor="start" fill="#333">Course &amp; session governance</text>
+
+<rect x="266" y="126" width="206" height="94" fill="#fff" stroke="#000" stroke-width="0.8" />
+<line x1="266" y1="147" x2="472" y2="147" stroke="#555" stroke-width="0.6" />
+<text x="369.0" y="140.5" font-family="Times New Roman, Liberation Serif, serif" font-size="10.4" font-weight="bold" text-anchor="middle" fill="#000">Attendance Auditor</text>
+<text x="278" y="164" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• view_audit (AdminAuditTrail)</text>
+<text x="278" y="177" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• export_data (CSV / PDF)</text>
+<text x="278" y="190" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• Attendance &amp; biometric review</text>
+<text x="278" y="206" font-family="Times New Roman, Liberation Serif, serif" font-size="8.4" font-style="italic" text-anchor="start" fill="#333">Compliance &amp; telemetry read-only</text>
+
+<rect x="496" y="126" width="206" height="94" fill="#fff" stroke="#000" stroke-width="0.8" />
+<line x1="496" y1="147" x2="702" y2="147" stroke="#555" stroke-width="0.6" />
+<text x="599.0" y="140.5" font-family="Times New Roman, Liberation Serif, serif" font-size="10.4" font-weight="bold" text-anchor="middle" fill="#000">IT Admin</text>
+<text x="508" y="164" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• manage_cameras (RTSP Fleet)</text>
+<text x="508" y="177" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• manage_settings (SiteSetting)</text>
+<text x="508" y="190" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• view_audit (System Health)</text>
+<text x="508" y="206" font-family="Times New Roman, Liberation Serif, serif" font-size="8.4" font-style="italic" text-anchor="start" fill="#333">Infrastructure &amp; worker ops</text>
+
+<!-- Portal User Cards (2 columns across x=36..702) -->
+<rect x="36" y="268" width="318" height="102" fill="#fff" stroke="#000" stroke-width="0.8" />
+<line x1="36" y1="289" x2="354" y2="289" stroke="#555" stroke-width="0.6" />
+<text x="195.0" y="282.5" font-family="Times New Roman, Liberation Serif, serif" font-size="10.4" font-weight="bold" text-anchor="middle" fill="#000">Teacher (user_type = teacher)</text>
+<text x="50" y="306" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• Create classrooms &amp; approve student enrollments</text>
+<text x="50" y="320" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• Host LiveKit WebRTC rooms &amp; manage attendance</text>
+<text x="50" y="334" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• Publish materials, RAG sources, quizzes &amp; assignments</text>
+<text x="50" y="348" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• Video Editing NLE Studio &amp; AI meeting summaries</text>
+
+<rect x="384" y="268" width="318" height="102" fill="#fff" stroke="#000" stroke-width="0.8" />
+<line x1="384" y1="289" x2="702" y2="289" stroke="#555" stroke-width="0.6" />
+<text x="543.0" y="282.5" font-family="Times New Roman, Liberation Serif, serif" font-size="10.4" font-weight="bold" text-anchor="middle" fill="#000">Student (user_type = student)</text>
+<text x="398" y="306" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• Join approved classrooms via class code &amp; password</text>
+<text x="398" y="320" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• Complete YuNet / SFace biometric setup &amp; verify pre-join</text>
+<text x="398" y="334" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• Attend live WebRTC sessions &amp; submit proctored quizzes</text>
+<text x="398" y="348" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="start" fill="#000">• Submit coursework, watch lectures &amp; query Hybrid RAG</text>
+
+<!-- Orthogonal Connectors: Governance -> Admin Roles -->
+<line x1="369" y1="78" x2="369" y2="126" stroke="#000" stroke-width="0.9" marker-end="url(#a)" />
+<polyline points="139,126 139,102 599,102 599,126" fill="none" stroke="#000" stroke-width="0.9" marker-start="url(#a)" marker-end="url(#a)" />
+<circle cx="369" cy="102" r="1.8" fill="#000" />
+<rect x="191" y="96.5" width="126" height="10.5" fill="#fff" />
+<text x="254" y="104.5" font-family="Times New Roman, Liberation Serif, serif" font-size="8.4" font-style="italic" text-anchor="middle" fill="#000">delegates scoped AdminRole flags</text>
+
+<!-- Orthogonal Connectors: Admin Roles -> Portal Users -->
+<polyline points="139,220 139,244 599,244 599,220" fill="none" stroke="#000" stroke-width="0.9" />
+<line x1="369" y1="220" x2="369" y2="244" stroke="#000" stroke-width="0.9" />
+<circle cx="369" cy="244" r="1.8" fill="#000" />
+<polyline points="195,268 195,244 543,244 543,268" fill="none" stroke="#000" stroke-width="0.9" marker-start="url(#a)" marker-end="url(#a)" />
+<rect x="401" y="238.5" width="128" height="10.5" fill="#fff" />
+<text x="465" y="246.5" font-family="Times New Roman, Liberation Serif, serif" font-size="8.4" font-style="italic" text-anchor="middle" fill="#000">enforces RBAC &amp; audit policies</text>
+
+</svg>

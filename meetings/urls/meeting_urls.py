@@ -3,7 +3,7 @@ from django.urls import path
 from meetings.views import (
     create_meeting, teacher_meetings, student_meetings, join_meeting,
     pre_join, verify_face_prejoin, livekit_token, meeting_attendance,
-    meeting_summary, end_meeting, continue_meeting, leave_meeting, get_participants,
+    meeting_summary, generate_meeting_summary_view, end_meeting, continue_meeting, leave_meeting, get_participants,
     delete_meeting, cancel_meeting, meeting_chunked_upload,
     get_available_classroom_quizzes, start_meeting_quiz, submit_meeting_quiz,
     get_meeting_quiz_submissions,
@@ -26,6 +26,7 @@ urlpatterns = [
     path('attendance/engagement-report/<str:meeting_ident>/', from_attendance_engagement_report, name='meeting_attendance_engagement_report'),
     path('engagement-report/<str:meeting_ident>/',   from_attendance_engagement_report, name='engagement_report'),
     path('summary/<str:meeting_code>/',              meeting_summary,                 name='meeting_summary'),
+    path('summary/<str:meeting_code>/generate/',     generate_meeting_summary_view,   name='generate_meeting_summary'),
     path('prep/<str:meeting_code>/',                 pre_join,                        name='pre_join'),
     path('verify-prejoin/',                          verify_face_prejoin,             name='verify_face_prejoin'),
     path('recording/upload/',                        meeting_chunked_upload,          name='meeting_chunked_upload'),

@@ -1,0 +1,122 @@
+{% extends 'layouts/sidebar_base.html' %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/modules/classroom/classroom_detail.css' %}?v={{ timestamp|default:'2.1' }}">
+{% block session_extra_css %}{% endblock %}
+{% endblock %}
+
+{% block content %}
+<div class="classroom-detail-container">
+    {% if breadcrumbs %}
+    {% include "components/breadcrumbs.html" with crumbs=breadcrumbs %}
+    {% endif %}
+
+    <!-- Classroom-Matched Session Hero Banner -->
+    <div class="classroom-hero">
+        <div class="hero-content">
+            <div class="hero-top-row">
+                <div class="hero-text">
+                    <span class="hero-subtitle">
+                        {% if meeting.classroom %}
+                            {{ meeting.classroom.title }} &middot; SESSION INSIGHTS
+                        {% else %}
+                            SESSION INSIGHTS
+                        {% endif %}
+                    </span>
+                    <h1>{{ meeting.title }}</h1>
+                    <div class="hero-badges">
+                        <div class="badge-glass">
+                            <i data-lucide="hash" style="width: 15px; height: 15px;"></i>
+                            {{ meeting.meeting_code }}
+                        </div>
+                        <div class="badge-glass">
+                            <i data-lucide="calendar" style="width: 15px; height: 15px;"></i>
+                            {{ meeting.scheduled_time|default:meeting.created_at|date:"M d, Y • g:i A" }}
+                        </div>
+                        <div class="badge-glass">
+                            <i data-lucide="clock" style="width: 15px; height: 15px;"></i>
+                            {{ meeting.duration_minutes }}m
+                        </div>
+                        {% if meeting.status == 'live' %}
+                        <div class="badge-glass" style="background: rgba(239, 68, 68, 0.28); border-color: rgba(252, 165, 165, 0.45);">
+                            <i data-lucide="radio" style="width: 15px; height: 15px;"></i>
+                            Live Session
+                        </div>
+                        {% else %}
+                        <div class="badge-glass">
+                            <i data-lucide="check-circle" style="width: 15px; height: 15px;"></i>
+                            {{ meeting.get_status_display }}
+                        </div>
+                        {% endif %}
+                        {% if meeting.classroom %}
+                        <div class="badge-glass" style="background: rgba(16, 185, 129, 0.22); border-color: rgba(16, 185, 129, 0.4);">
+                            <i data-lucide="book-open" style="width: 15px; height: 15px;"></i>
+                            {{ meeting.classroom.class_code }}
+                        </div>
+                        {% endif %}
+                        {% block session_badges_extra %}{% endblock %}
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; flex-shrink: 0;">
+                    {% block session_hero_actions %}{% endblock %}
+                </div>
+            </div>
+
+            <div class="hero-nav-pills">
+                {% if meeting.classroom %}
+                <a href="{{ meeting.classroom.get_absolute_url }}#sessions" class="hero-pill-link">
+                    <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i>
+                    Back to {{ meeting.classroom.title }}
+                </a>
+                {% else %}
+                <a href="{% if is_teacher %}{% url 'teacher_meetings' %}{% else %}{% url 'student_meetings' %}{% endif %}" class="hero-pill-link">
+                    <i data-lucide="arrow-left" style="width: 16px; height: 16px;"></i>
+                    Back to Meetings
+                </a>
+                {% endif %}
+                {% block session_hero_pills %}{% endblock %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Connected Session Sub-Navigation Tabs -->
+    <nav class="classroom-tabs-bar" aria-label="Session report views">
+        <a href="{% url 'meeting_summary' meeting.meeting_code %}"
+           class="classroom-tab-btn {% if active_session_tab == 'summary' %}active{% endif %}"
+           style="text-decoration: none;">
+            <i data-lucide="sparkles" style="width: 18px; height: 18px;"></i>
+            <span>AI Summary</span>
+        </a>
+        {% if is_teacher %}
+        <a href="{% url 'engagement_report' meeting.meeting_code %}"
+           class="classroom-tab-btn {% if active_session_tab == 'engagement' %}active{% endif %}"
+           style="text-decoration: none;">
+            <i data-lucide="activity" style="width: 18px; height: 18px;"></i>
+            <span>Engagement</span>
+        </a>
+        <a href="{% url 'meeting_attendance' meeting.meeting_code %}"
+           class="classroom-tab-btn {% if active_session_tab == 'attendance' %}active{% endif %}"
+           style="text-decoration: none;">
+            <i data-lucide="clipboard-check" style="width: 18px; height: 18px;"></i>
+            <span>Attendance</span>
+        </a>
+        {% endif %}
+        {% if meeting.classroom %}
+        <a href="{{ meeting.classroom.get_absolute_url }}#sessions"
+           class="classroom-tab-btn"
+           style="margin-left: auto; text-decoration: none;">
+            <i data-lucide="layers" style="width: 17px; height: 17px;"></i>
+            <span>Classroom Hub</span>
+        </a>
+        {% endif %}
+    </nav>
+
+    {% block session_content %}{% endblock %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% block session_extra_js %}{% endblock %}
+{% endblock %}

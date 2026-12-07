@@ -1,11 +1,8 @@
 [← Back to Main EduMi README](../README.md) · [System Architecture Blueprint](SYSTEM_ARCHITECTURE.md) · [Full Software Report](EDUMI_FULL_SOFTWARE_REPORT.md)
 
-# 🧑‍💻 EduMi New Developer Onboarding & Continuation Guide
+# EduMi New Developer Onboarding & Continuation Guide
 
-> **Audience:** Beginners, new contributors, and engineers continuing development on **EduMi (`d:\Edumi2`)**.  
-> **Goal:** Explain how every piece of the codebase fits together in plain English so you can read, debug, modify, and extend the software with confidence.
-
----
+> **Audience:** Beginners, new contributors, and engineers continuing development on **EduMi (`d:\Edumi2`)**. 
 
 ## 1. Mental Model: How EduMi Works at Runtime
 

@@ -74,23 +74,6 @@ def notify_new_message(sender, recipient, conversation_id, content="New message 
         send_ws_notification(recipient.id, payload)
 
 
-def notify_meeting_scheduled(meeting, classroom=None):
-    """Send notification when a meeting is scheduled"""
-    teacher = meeting.teacher
-    
-    if classroom:
-        # Notify all approved students in the classroom
-        students = classroom.get_approved_students()
-        for student in students:
-            Notification.create_meeting_scheduled_notification(student, meeting, teacher)
-            send_ws_notification(student.id, {
-                "type": "meeting_scheduled",
-                "title": meeting.title,
-                "meeting_id": meeting.id
-            })
-    # For non-classroom meetings, you could notify specific participants if needed
-
-
 def notify_meeting_started(meeting, classroom=None, request=None):
     """Send notification when a meeting starts"""
     if classroom:
@@ -203,21 +186,6 @@ def notify_student_joined_classroom(student, classroom):
         "student_name": student.username,
         "classroom_title": classroom.title
     })
-
-
-def notify_meeting_reminder(meeting, classroom=None):
-    """Send reminder notification 15 minutes before meeting starts"""
-    if classroom:
-        # Notify all approved students in the classroom
-        students = classroom.get_approved_students()
-        for student in students:
-            Notification.create_meeting_reminder_notification(student, meeting)
-    else:
-        # Notify all participants
-        participants = meeting.participants.all()
-        for participant in participants:
-            if participant.user != meeting.teacher:
-                Notification.create_meeting_reminder_notification(participant.user, meeting)
 
 
 def send_live_class_started_email(meeting, classroom=None, students=None, request=None):

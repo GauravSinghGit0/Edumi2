@@ -1,20 +1,8 @@
 """
 Core utility functions shared across all apps
 """
-import random
-import string
 from django.utils import timezone
 from datetime import timedelta
-
-
-def generate_unique_code(length=8, chars=None):
-    """
-    Generate a unique random alphanumeric code
-    """
-    if chars is None:
-        chars = string.ascii_uppercase + string.digits
-    
-    return ''.join(random.choice(chars) for _ in range(length))
 
 
 def format_duration(seconds):
@@ -106,11 +94,6 @@ def is_admin(user):
     if not (user and user.is_authenticated):
         return False
     return user.is_superuser or getattr(user, 'is_staff', False) or (hasattr(user, 'userprofile') and user.userprofile.user_type == 'admin')
-
-
-def is_superuser_or_teacher(user):
-    """Check if user is superuser or teacher"""
-    return is_admin(user) or is_teacher(user)
 
 
 def time_since(dt):

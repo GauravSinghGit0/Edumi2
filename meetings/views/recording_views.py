@@ -119,11 +119,15 @@ def meeting_chunked_upload(request):
 
             recording = CameraRecording.objects.create(
                 teacher=request.user,
+                meeting=meeting,
+                classroom=meeting.classroom if meeting else None,
                 title=title_text,
                 description=desc_text,
                 recording_status='completed',
                 is_published=False
             )
+            if meeting and meeting.classroom:
+                recording.classrooms.add(meeting.classroom)
 
             with open(target_file, 'rb') as f:
                 recording.video_file.save(final_mkv_filename, File(f))

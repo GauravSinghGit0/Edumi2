@@ -28,6 +28,7 @@ from .meeting_views import (
     livekit_token,
     meeting_attendance,
     meeting_summary,
+    generate_meeting_summary_view,
     end_meeting,
     continue_meeting,
     leave_meeting,

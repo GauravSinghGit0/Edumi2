@@ -63,18 +63,6 @@ def get_cached_dashboard_chart_metrics(days=7, force_refresh=False):
     return data
 
 
-def invalidate_telemetry_cache():
-    """
-    Instantly invalidates cached dashboard and telemetry statistics.
-    Call when key events occur (e.g. meeting live/ended, new user created, role change).
-    """
-    try:
-        cache.delete(CACHE_KEY_ADMIN_STATS)
-        cache.delete(CACHE_KEY_LIVE_SUMMARY)
-    except Exception as e:
-        logger.warning(f"Failed to invalidate telemetry cache: {e}")
-
-
 def increment_telemetry_event_counter(count=1):
     """
     Atomically increments the real-time telemetry event counter in Redis/Cache.
@@ -92,13 +80,3 @@ def increment_telemetry_event_counter(count=1):
                 cache.set(key, int(current) + count, timeout=TTL_EVENT_COUNT)
     except Exception:
         pass
-
-
-def get_telemetry_event_count_today():
-    """Returns total real-time telemetry events logged today."""
-    today_str = timezone.now().strftime('%Y-%m-%d')
-    key = f"{CACHE_KEY_EVENT_COUNT}{today_str}"
-    try:
-        return cache.get(key) or 0
-    except Exception:
-        return 0

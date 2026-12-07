@@ -198,6 +198,7 @@ def engagement_report_view(request, meeting_id=None, meeting_ident=None):
 
     from attendance.models import EngagementReport
     from attendance.engagement_service import generate_engagement_report
+    from meetings.services import build_session_breadcrumbs
 
     # Ensure report is created or refreshed
     generate_engagement_report(meeting.id)
@@ -213,6 +214,9 @@ def engagement_report_view(request, meeting_id=None, meeting_ident=None):
         'page_title': f'Engagement Report — {meeting.title}',
         'log_exists': log_exists,
         'log_url': f"{settings.MEDIA_URL}meeting_logs/{log_filename}" if log_exists else None,
+        'breadcrumbs': build_session_breadcrumbs(meeting, request.user, 'Engagement'),
+        'is_teacher': True,
+        'active_session_tab': 'engagement',
     })
 
 

@@ -1,178 +1,258 @@
-{% extends "layouts/sidebar_base.html" %}
-{% block title %}{{ page_title }}{% endblock %}
+{% extends "layouts/classroom_session_base.html" %}
+{% load static %}
 
-{% block content %}
-<div class="er-wrap">
-  <div style="margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-    <a href="javascript:history.back()" style="display: inline-flex; align-items: center; gap: 6px; color: #64748b; font-weight: 600; text-decoration: none; font-size: 14px;">
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-      Back
-    </a>
-    {% if meeting.classroom %}
-    <a href="{{ meeting.classroom.get_absolute_url }}" style="display: inline-flex; align-items: center; gap: 6px; color: #8b5cf6; font-weight: 600; text-decoration: none; font-size: 14px;">
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-      Return to Classroom
-    </a>
-    {% endif %}
-  </div>
-
-  <div class="er-header">
-    <div class="er-header-inner">
-      <h1>📊 Engagement & Emotion Report</h1>
-      <p class="er-subtitle">{{ meeting.title }} &mdash; {{ meeting.scheduled_time|default:meeting.created_at|date:"M d, Y • g:i A" }} &mdash; Code: <strong>{{ meeting.meeting_code }}</strong></p>
-    </div>
-    {% if report %}
-    <div style="display:flex; align-items:center; gap:16px;">
-      {% if log_exists %}
-      <a href="{{ log_url }}" class="er-download-btn" download>
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-        Download CSV Log
-      </a>
-      {% endif %}
-      <div class="er-score-badge">
-        <span class="er-score-num">{{ report.class_engagement_score }}%</span>
-        <span class="er-score-label">Class Score</span>
-      </div>
-    </div>
-    {% endif %}
-  </div>
-
-  {% if not report %}
-  <div class="er-empty">
-    <div class="er-empty-icon">📭</div>
-    <p>No engagement data available for this meeting.</p>
-    <p style="font-size:14px;color:#888;">Data is collected during live meetings with face tracking enabled.</p>
-  </div>
-  {% else %}
-
-  <!-- Summary cards -->
-  <div class="er-summary-row">
-    <div class="er-stat-card">
-      <div class="er-stat-num">{{ report.student_data|length }}</div>
-      <div class="er-stat-label">Students Tracked</div>
-    </div>
-    <div class="er-stat-card">
-      <div class="er-stat-num">{{ report.class_engagement_score }}%</div>
-      <div class="er-stat-label">Avg Engagement</div>
-    </div>
-    <div class="er-stat-card">
-      <div class="er-stat-num">{{ meeting.duration_minutes }}m</div>
-      <div class="er-stat-label">Meeting Duration</div>
-    </div>
-  </div>
-
-  <!-- Per-student cards -->
-  <div class="er-students">
-    {% for s in report.student_data %}
-    <div class="er-card">
-      <div class="er-card-header">
-        <div class="er-avatar">{{ s.name|slice:":1"|upper }}</div>
-        <div class="er-card-info">
-          <div class="er-name">{{ s.name }}</div>
-          <div class="er-username">@{{ s.username }}</div>
-        </div>
-        <div class="er-card-score" data-score="{{ s.engagement_score }}">
-          {{ s.engagement_score }}%
-        </div>
-      </div>
-
-      <div class="bar-wrap">
-        <label><span>Engagement</span><span>{{ s.engagement_score }}%</span></label>
-        <div class="bar">
-          <div class="bar-fill engagement-bar" data-pct="{{ s.engagement_score }}"></div>
-        </div>
-      </div>
-
-      <div class="bar-wrap">
-        <label><span>Face Visible</span><span>{{ s.presence_pct }}%</span></label>
-        <div class="bar">
-          <div class="bar-fill presence-bar" data-pct="{{ s.presence_pct }}"></div>
-        </div>
-      </div>
-
-      <span class="ebadge e-{{ s.dominant_emotion }}">
-        {% if s.dominant_emotion == 'focused' %}🎯 Focused
-        {% elif s.dominant_emotion == 'happy' %}😊 Happy
-        {% elif s.dominant_emotion == 'confused' %}😕 Confused
-        {% elif s.dominant_emotion == 'distracted' %}😶 Distracted
-        {% else %}❓ Unknown{% endif %}
-      </span>
-
-      <div class="er-meta">
-        <span>📸 {{ s.total_snapshots }} snapshots</span>
-        <span>🎯 {{ s.avg_confidence }} conf</span>
-      </div>
-    </div>
-    {% empty %}
-    <div class="er-empty"><p>No student data recorded.</p></div>
-    {% endfor %}
-  </div>
-  {% endif %}
-</div>
-
+{% block session_extra_css %}
 <style>
-.er-wrap { max-width:1100px; margin:0 auto; padding:24px 16px; }
-.er-header { background:linear-gradient(135deg,#8b5cf6,#764ba2); border-radius:12px; padding:28px 32px; color:#fff; display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
-.er-header h1 { margin:0 0 4px; font-size:24px; }
-.er-subtitle { margin:0; opacity:.85; font-size:15px; }
-.er-score-badge { text-align:center; background:rgba(255,255,255,.2); border-radius:12px; padding:16px 24px; }
-.er-score-num { display:block; font-size:36px; font-weight:700; }
-.er-score-label { font-size:13px; opacity:.85; }
-.er-summary-row { display:flex; gap:16px; margin-bottom:24px; flex-wrap:wrap; }
-.er-stat-card { flex:1; min-width:140px; background:#fff; border-radius:10px; padding:20px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.06); }
-.er-stat-num { font-size:28px; font-weight:700; color:#8b5cf6; }
-.er-stat-label { font-size:13px; color:#888; margin-top:4px; }
-.er-students { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%, 300px), 1fr)); gap:16px; }
-.er-card { background:#fff; border-radius:12px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
-.er-card-header { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
-.er-avatar { width:44px; height:44px; border-radius:50%; background:linear-gradient(135deg,#8b5cf6,#764ba2); color:#fff; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700; flex-shrink:0; }
-.er-card-info { flex:1; }
-.er-name { font-weight:600; font-size:15px; }
-.er-username { font-size:12px; color:#888; }
-.er-card-score { font-size:20px; font-weight:700; }
-.bar-wrap { margin-bottom:12px; }
-.bar-wrap label { display:flex; justify-content:space-between; font-size:13px; color:#555; margin-bottom:4px; }
-.bar { background:#f0f0f0; border-radius:4px; height:8px; overflow:hidden; }
-.bar-fill { height:100%; border-radius:4px; width:0; transition:width .6s ease; }
-.ebadge { display:inline-block; padding:4px 10px; border-radius:20px; font-size:12px; font-weight:600; margin:8px 0; background:#e8f4fd; color:#2980b9; }
-.e-focused { background:#d4edda; color:#155724; }
-.e-happy { background:#fff3cd; color:#856404; }
-.e-confused { background:#fde8d8; color:#c0392b; }
-.e-distracted { background:#f8d7da; color:#721c24; }
-.er-meta { display:flex; gap:12px; font-size:12px; color:#888; margin-top:8px; }
-.er-empty { text-align:center; padding:60px 20px; color:#888; }
-.er-empty-icon { font-size:48px; margin-bottom:12px; }
-.er-download-btn {
-    display: flex; align-items: center; gap: 8px;
-    background: rgba(255, 255, 255, 0.15); color: #fff;
-    padding: 10px 20px; border-radius: 8px; border: 1px solid rgba(255,255,255,.3);
-    font-size: 14px; font-weight: 600; text-decoration: none;
-    transition: all .2s ease;
-}
-.er-download-btn:hover { background: rgba(255,255,255,.25); transform: translateY(-1px); }
-</style>
+    .er-score-badge {
+        text-align: center;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 12px;
+        padding: 0.65rem 1.25rem;
+        color: #ffffff;
+    }
+    .er-score-num { display: block; font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
+    .er-score-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; }
 
+    .er-summary-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+    .er-stat-card {
+        background: var(--color-bg-card, #ffffff);
+        border: 1px solid var(--color-border, #e2e8f0);
+        border-radius: 14px;
+        padding: 1.15rem 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+    .er-stat-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--color-text-muted, #64748b);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .er-stat-num {
+        font-size: 1.75rem;
+        font-weight: 800;
+        color: var(--color-primary, #4f46e5);
+        line-height: 1.2;
+    }
+
+    .er-students {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+        gap: 1.15rem;
+    }
+    .er-card {
+        background: var(--color-bg-card, #ffffff);
+        border: 1px solid var(--color-border, #e2e8f0);
+        border-radius: 14px;
+        padding: 1.25rem;
+        transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .er-card:hover {
+        border-color: var(--color-primary, #6366f1);
+        transform: translateY(-1px);
+    }
+    .er-card-header { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1rem; }
+    .er-avatar {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05rem;
+        font-weight: 800;
+        flex-shrink: 0;
+    }
+    .er-card-info { flex: 1; min-width: 0; }
+    .er-name { font-weight: 700; font-size: 0.95rem; color: var(--color-text-main, #0f172a); }
+    .er-username { font-size: 0.78rem; color: var(--color-text-muted, #64748b); }
+    .er-card-score { font-size: 1.25rem; font-weight: 800; }
+
+    .bar-wrap { margin-bottom: 0.85rem; }
+    .bar-wrap label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--color-text-muted, #475569);
+        margin-bottom: 0.3rem;
+    }
+    .bar {
+        background: var(--color-bg-hover, #f1f5f9);
+        border: 1px solid var(--color-border, #e2e8f0);
+        border-radius: 9999px;
+        height: 8px;
+        overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 9999px; width: 0; transition: width 0.6s ease; }
+
+    .ebadge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        margin: 0.35rem 0;
+        background: rgba(59, 130, 246, 0.14);
+        color: #1d4ed8;
+    }
+    .e-focused { background: rgba(16, 185, 129, 0.16); color: #065f46; }
+    .e-happy { background: rgba(245, 158, 11, 0.18); color: #92400e; }
+    .e-confused { background: rgba(249, 115, 22, 0.16); color: #9a3412; }
+    .e-distracted { background: rgba(239, 68, 68, 0.16); color: #991b1b; }
+
+    body.dark-mode .ebadge { color: #93c5fd; }
+    body.dark-mode .e-focused { color: #6ee7b7; }
+    body.dark-mode .e-happy { color: #fcd34d; }
+    body.dark-mode .e-confused { color: #fdba74; }
+    body.dark-mode .e-distracted { color: #fca5a5; }
+
+    .er-meta {
+        display: flex;
+        gap: 0.85rem;
+        font-size: 0.76rem;
+        color: var(--color-text-muted, #64748b);
+        margin-top: 0.55rem;
+        font-weight: 600;
+    }
+    .er-empty {
+        text-align: center;
+        padding: 3.5rem 1.5rem;
+        background: var(--color-bg-card, #ffffff);
+        border: 1px solid var(--color-border, #e2e8f0);
+        border-radius: 16px;
+        color: var(--color-text-muted, #64748b);
+    }
+</style>
+{% endblock %}
+
+{% block session_hero_actions %}
+    {% if report %}
+    <div class="er-score-badge">
+        <span class="er-score-num">{{ report.class_engagement_score }}%</span>
+        <span class="er-score-label">Class Engagement Score</span>
+    </div>
+    {% endif %}
+{% endblock %}
+
+{% block session_hero_pills %}
+    {% if report and log_exists %}
+    <a href="{{ log_url }}" class="hero-pill-link" download>
+        <i data-lucide="download" style="width: 16px; height: 16px;"></i>
+        Download CSV Log
+    </a>
+    {% endif %}
+{% endblock %}
+
+{% block session_content %}
+    {% if not report %}
+    <div class="er-empty">
+        <i data-lucide="bar-chart-2" style="width: 44px; height: 44px; color: var(--color-text-muted, #94a3b8); margin-bottom: 0.75rem;"></i>
+        <h3 style="margin: 0 0 0.4rem 0; font-size: 1.125rem; font-weight: 800; color: var(--color-text-main, #0f172a);">No Engagement Data Available</h3>
+        <p style="margin: 0; font-size: 0.9rem;">Data is collected automatically during live meetings with camera / face tracking active.</p>
+    </div>
+    {% else %}
+    <!-- Summary KPI Cards -->
+    <div class="er-summary-row">
+        <div class="er-stat-card">
+            <div class="er-stat-label">Students Tracked</div>
+            <div class="er-stat-num">{{ report.student_data|length }}</div>
+        </div>
+        <div class="er-stat-card">
+            <div class="er-stat-label">Avg Engagement</div>
+            <div class="er-stat-num">{{ report.class_engagement_score }}%</div>
+        </div>
+        <div class="er-stat-card">
+            <div class="er-stat-label">Avg Attention</div>
+            <div class="er-stat-num">{{ report.avg_attention_score }}%</div>
+        </div>
+        <div class="er-stat-card">
+            <div class="er-stat-label">Session Duration</div>
+            <div class="er-stat-num">{{ meeting.duration_minutes }}m</div>
+        </div>
+    </div>
+
+    <!-- Per-student engagement cards -->
+    <div class="er-students">
+        {% for s in report.student_data %}
+        <div class="er-card">
+            <div class="er-card-header">
+                <div class="er-avatar">{{ s.name|slice:":1"|upper }}</div>
+                <div class="er-card-info">
+                    <div class="er-name">{{ s.name }}</div>
+                    <div class="er-username">@{{ s.username }}</div>
+                </div>
+                <div class="er-card-score" data-score="{{ s.engagement_score }}">
+                    {{ s.engagement_score }}%
+                </div>
+            </div>
+
+            <div class="bar-wrap">
+                <label><span>Engagement</span><span>{{ s.engagement_score }}%</span></label>
+                <div class="bar">
+                    <div class="bar-fill engagement-bar" data-pct="{{ s.engagement_score }}"></div>
+                </div>
+            </div>
+
+            <div class="bar-wrap">
+                <label><span>Face Visible</span><span>{{ s.presence_pct }}%</span></label>
+                <div class="bar">
+                    <div class="bar-fill presence-bar" data-pct="{{ s.presence_pct }}"></div>
+                </div>
+            </div>
+
+            <span class="ebadge e-{{ s.dominant_emotion }}">
+                {% if s.dominant_emotion == 'focused' %}Focused
+                {% elif s.dominant_emotion == 'happy' %}Happy
+                {% elif s.dominant_emotion == 'confused' %}Confused
+                {% elif s.dominant_emotion == 'distracted' %}Distracted
+                {% else %}Neutral / Unknown{% endif %}
+            </span>
+
+            <div class="er-meta">
+                <span>{{ s.total_snapshots }} snapshots</span>
+                <span>&middot;</span>
+                <span>{{ s.avg_confidence }} avg confidence</span>
+            </div>
+        </div>
+        {% empty %}
+        <div class="er-empty" style="grid-column: 1 / -1;"><p style="margin: 0;">No student engagement data recorded.</p></div>
+        {% endfor %}
+    </div>
+    {% endif %}
+{% endblock %}
+
+{% block session_extra_js %}
 <script>
 function initEngagementReport() {
-  // Set engagement bar widths and colors from data-pct
-  document.querySelectorAll('.engagement-bar').forEach(function(el) {
-    var pct = parseFloat(el.dataset.pct) || 0;
-    el.style.width = pct + '%';
-    el.style.background = pct >= 70 ? '#27ae60' : pct >= 40 ? '#f39c12' : '#e74c3c';
-  });
+    document.querySelectorAll('.engagement-bar').forEach(function(el) {
+        var pct = parseFloat(el.dataset.pct) || 0;
+        el.style.width = pct + '%';
+        el.style.background = pct >= 70 ? '#10b981' : pct >= 40 ? '#f59e0b' : '#ef4444';
+    });
 
-  // Set presence bar widths
-  document.querySelectorAll('.presence-bar').forEach(function(el) {
-    var pct = parseFloat(el.dataset.pct) || 0;
-    el.style.width = pct + '%';
-    el.style.background = '#8b5cf6';
-  });
+    document.querySelectorAll('.presence-bar').forEach(function(el) {
+        var pct = parseFloat(el.dataset.pct) || 0;
+        el.style.width = pct + '%';
+        el.style.background = '#6366f1';
+    });
 
-  // Color the score badge
-  document.querySelectorAll('.er-card-score').forEach(function(el) {
-    var score = parseFloat(el.dataset.score) || 0;
-    el.style.color = score >= 70 ? '#27ae60' : score >= 40 ? '#f39c12' : '#e74c3c';
-  });
+    document.querySelectorAll('.er-card-score').forEach(function(el) {
+        var score = parseFloat(el.dataset.score) || 0;
+        el.style.color = score >= 70 ? '#10b981' : score >= 40 ? '#f59e0b' : '#ef4444';
+    });
 }
 
 document.addEventListener('DOMContentLoaded', initEngagementReport);

@@ -126,27 +126,6 @@ def mute(input_path):
     return out_path
 
 
-def set_volume(input_path, volume_multiplier):
-    """
-    Adjust audio volume. volume_multiplier: 0.0 = silent, 1.0 = original, 2.0 = double.
-    If the source has no audio track, this is a no-op copy.
-    """
-    meta = get_metadata(input_path)
-    out_path = _tmp_path()
-    if not meta["has_audio"]:
-        cmd = [settings.FFMPEG_BINARY, "-y", "-i", input_path, "-c", "copy", out_path]
-    else:
-        cmd = [
-            settings.FFMPEG_BINARY, "-y",
-            "-i", input_path,
-            "-c:v", "copy",
-            "-filter:a", f"volume={volume_multiplier}",
-            out_path,
-        ]
-    _run(cmd)
-    return out_path
-
-
 def merge(input_paths):
     """
     Concatenate multiple video files in order into a single output.
@@ -265,55 +244,6 @@ def add_text_overlay(input_path, text, position="bottom", font_size=80,
     return out_path
 
 
-def change_speed(input_path, speed_factor):
-    """
-    Change playback speed. speed_factor > 1 speeds up, < 1 slows down.
-    Handles both video (setpts) and audio (atempo, which only supports
-    0.5-2.0 per filter instance so we chain it for extreme values).
-    """
-    out_path = _tmp_path()
-    meta = get_metadata(input_path)
-
-    video_filter = f"setpts={1/speed_factor}*PTS"
-
-    atempo_filters = []
-    remaining = speed_factor
-    if remaining < 0.5 or remaining > 2.0:
-        # chain atempo filters to reach extreme speeds
-        while remaining > 2.0:
-            atempo_filters.append("atempo=2.0")
-            remaining /= 2.0
-        while remaining < 0.5:
-            atempo_filters.append("atempo=0.5")
-            remaining /= 0.5
-        atempo_filters.append(f"atempo={remaining}")
-    else:
-        atempo_filters.append(f"atempo={remaining}")
-    audio_filter = ",".join(atempo_filters)
-
-    if meta["has_audio"]:
-        cmd = [
-            settings.FFMPEG_BINARY, "-y",
-            "-i", input_path,
-            "-filter_complex", f"[0:v]{video_filter}[v];[0:a]{audio_filter}[a]",
-            "-map", "[v]", "-map", "[a]",
-            "-c:v", "libx264", "-preset", "ultrafast", "-threads", "0",
-            "-c:a", "aac",
-            out_path,
-        ]
-    else:
-        cmd = [
-            settings.FFMPEG_BINARY, "-y",
-            "-i", input_path,
-            "-vf", video_filter,
-            "-c:v", "libx264", "-preset", "ultrafast", "-threads", "0",
-            "-an",
-            out_path,
-        ]
-    _run(cmd)
-    return out_path
-
-
 def rotate(input_path, degrees):
     """Rotate video by 90, 180, or 270 degrees clockwise."""
     out_path = _tmp_path()
@@ -351,41 +281,6 @@ def resize(input_path, width, height):
     return out_path
 
 
-def apply_grayscale(input_path):
-    """Convert video to grayscale."""
-    out_path = _tmp_path()
-    cmd = [
-        settings.FFMPEG_BINARY, "-y",
-        "-i", input_path,
-        "-vf", "hue=s=0",
-        "-c:v", "libx264", "-preset", "ultrafast", "-threads", "0",
-        "-c:a", "copy",
-        out_path,
-    ]
-    _run(cmd)
-    return out_path
-
-
-def apply_fade(input_path, fade_in_seconds=1.0, fade_out_seconds=1.0):
-    """Apply a fade-in at the start and fade-out at the end of the video."""
-    meta = get_metadata(input_path)
-    duration = meta["duration"] or 0
-    fade_out_start = max(0.0, duration - fade_out_seconds)
-
-    out_path = _tmp_path()
-    vf = f"fade=t=in:st=0:d={fade_in_seconds},fade=t=out:st={fade_out_start}:d={fade_out_seconds}"
-    cmd = [
-        settings.FFMPEG_BINARY, "-y",
-        "-i", input_path,
-        "-vf", vf,
-        "-c:v", "libx264", "-preset", "ultrafast", "-threads", "0",
-        "-c:a", "copy",
-        out_path,
-    ]
-    _run(cmd)
-    return out_path
-
-
 def generate_thumbnail(input_path, at_seconds=1.0):
     """Grab a single frame thumbnail using centralized EduMiCompressionService."""
     from common.compression_service import EduMiCompressionService
@@ -405,65 +300,5 @@ def convert_to_mkv(input_path):
         "-c", "copy",
         out_path,
     ]
-    _run(cmd)
-    return out_path
-
-
-def add_background_audio(video_path, audio_path, bg_volume=0.5, video_volume=1.0, start_seconds=0.0, end_seconds=None):
-    """Mix an external audio file as background music with the video's audio track, starting and ending at specific times."""
-    meta = get_metadata(video_path)
-    duration = meta["duration"] or 0.0
-    has_audio = meta["has_audio"]
-    out_path = _tmp_path()
-    
-    start_seconds = float(start_seconds or 0.0)
-    start_ms = int(start_seconds * 1000)
-    bg_duration = (float(end_seconds) - start_seconds) if end_seconds else (duration - start_seconds)
-    
-    # 1. Trim background audio, reset presentation timestamps (pts)
-    atrim_filter = f"atrim=0:{bg_duration},asetpts=PTS-STARTPTS"
-    
-    # 2. Delay the audio by start_ms if greater than 0
-    if start_ms > 0:
-        delay_filter = f"adelay={start_ms}:all=1"
-        bg_filter = f"[1:a]{atrim_filter},{delay_filter},volume={bg_volume}[a_bg]"
-    else:
-        bg_filter = f"[1:a]{atrim_filter},volume={bg_volume}[a_bg]"
-        
-    if has_audio:
-        filter_complex = (
-            f"[0:a]volume={video_volume}[a_vid];"
-            f"{bg_filter};"
-            f"[a_vid][a_bg]amix=inputs=2:duration=first:dropout_transition=2[a_out]"
-        )
-        cmd = [
-            settings.FFMPEG_BINARY, "-y",
-            "-i", video_path,
-            "-i", audio_path,
-            "-filter_complex", filter_complex,
-            "-map", "0:v",
-            "-map", "[a_out]",
-            "-c:v", "copy",
-            "-c:a", "aac",
-            "-shortest",
-            out_path
-        ]
-    else:
-        filter_complex = (
-            f"{bg_filter};"
-            f"[a_bg]anull[a_out]"
-        )
-        cmd = [
-            settings.FFMPEG_BINARY, "-y",
-            "-i", video_path,
-            "-i", audio_path,
-            "-filter_complex", filter_complex,
-            "-map", "0:v",
-            "-map", "[a_out]",
-            "-c:v", "copy",
-            "-c:a", "aac",
-            "-shortest",
-            out_path
-        ]
     _run(cmd)
     return out_path

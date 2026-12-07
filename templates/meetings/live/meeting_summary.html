@@ -1,122 +1,844 @@
-{% extends 'layouts/sidebar_base.html' %}
+{% extends 'layouts/classroom_session_base.html' %}
 {% load static %}
 
-{% block page_title %}Session AI Summary - Under Construction{% endblock %}
-
-{% block extra_css %}
+{% block session_extra_css %}
 <style>
-    .under-development-container {
-        min-height: calc(100vh - 150px);
+    .ms-page {
+        --ms-bg-card: var(--color-bg-card, #ffffff);
+        --ms-bg-subtle: var(--color-bg-hover, #f8fafc);
+        --ms-border: var(--color-border, #e2e8f0);
+        --ms-text: var(--color-text-main, #0f172a);
+        --ms-muted: var(--color-text-muted, #475569);
+        --ms-primary: #4f46e5;
+        --ms-primary-soft: rgba(79, 70, 229, 0.1);
+    }
+
+    body.dark-mode .ms-page {
+        --ms-bg-card: #1e293b;
+        --ms-bg-subtle: #0f172a;
+        --ms-border: #334155;
+        --ms-text: #f8fafc;
+        --ms-muted: #cbd5e1;
+        --ms-primary-soft: rgba(99, 102, 241, 0.22);
+    }
+
+    .ms-action-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+        justify-content: flex-end;
+    }
+
+    .ms-rec-select {
+        background: rgba(15, 23, 42, 0.55);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 8px;
+        padding: 0.55rem 0.75rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        max-width: 260px;
+    }
+
+    .ms-alert-inline {
+        margin-top: 0.35rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 8px;
+        background: rgba(239, 68, 68, 0.22);
+        border: 1px solid rgba(252, 165, 165, 0.45);
+        color: #ffffff;
+        font-size: 0.8rem;
+        font-weight: 600;
+        display: none;
+    }
+
+    /* KPI Cards */
+    .ms-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .ms-kpi-card {
+        background: var(--ms-bg-card);
+        border: 1px solid var(--ms-border);
+        border-radius: 14px;
+        padding: 1rem 1.15rem;
         display: flex;
         flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: clamp(2rem, 5vh, 4rem);
+        gap: 0.25rem;
     }
 
-    .under-development-card {
-        background: var(--white);
-        border-radius: clamp(16px, 2vw, 24px);
-        padding: clamp(3rem, 6vw, 5rem) clamp(2rem, 4vw, 3rem);
-        text-align: center;
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
-        max-width: 600px;
-        width: 100%;
-        margin-bottom: 2rem;
-    }
-
-    .under-development-card h1 {
-        font-size: clamp(1.5rem, 4vw, 2.5rem);
+    .ms-kpi-label {
+        font-size: 0.78rem;
         font-weight: 700;
-        color: var(--gray-900);
-        margin-bottom: clamp(0.75rem, 1.5vh, 1rem);
+        color: var(--ms-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
     }
 
-    .under-development-card p {
-        font-size: clamp(1rem, 2vw, 1.125rem);
-        color: var(--gray-600);
-        line-height: 1.6;
+    .ms-kpi-value {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: var(--ms-text);
+        line-height: 1.2;
     }
 
-    .back-link {
-        color: var(--gray-600);
-        text-decoration: none;
-        font-weight: 500;
-        transition: color 0.2s;
-        display: inline-flex;
+    .ms-kpi-sub {
+        font-size: 0.8rem;
+        color: var(--ms-muted);
+    }
+
+    /* Main 2-Column Layout */
+    .ms-main-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+        gap: 1.5rem;
+        align-items: start;
+    }
+
+    .ms-col {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        min-width: 0;
+    }
+
+    .ms-card {
+        background: var(--ms-bg-card);
+        border: 1px solid var(--ms-border);
+        border-radius: 14px;
+        padding: 1.25rem 1.35rem;
+    }
+
+    .ms-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.9rem;
+    }
+
+    .ms-card-title {
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--ms-text);
+        margin: 0;
+        display: flex;
         align-items: center;
         gap: 0.5rem;
     }
 
-    .back-link:hover {
-        color: var(--primary);
+    .ms-card-meta {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--ms-muted);
+    }
+
+    .ms-summary-body {
+        font-size: 0.95rem;
+        line-height: 1.68;
+        color: var(--ms-text);
+        margin: 0;
+        white-space: pre-line;
+    }
+
+    .ms-topic-list {
+        display: flex;
+        flex-wrap: wrap;
+        flex-wrap: balance;
+        gap: 0.5rem;
+    }
+
+    .ms-topic-chip {
+        padding: 0.35rem 0.75rem;
+        border-radius: 9999px;
+        background: var(--ms-primary-soft);
+        color: #4338ca;
+        font-size: 0.8rem;
+        font-weight: 700;
+        border: 1px solid rgba(79, 70, 229, 0.25);
+    }
+
+    body.dark-mode .ms-topic-chip {
+        color: #c7d2fe;
+        border-color: rgba(129, 140, 248, 0.35);
+    }
+
+    .ms-bullet-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+    }
+
+    .ms-bullet-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.6rem;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        color: var(--ms-text);
+        background: var(--ms-bg-subtle);
+        border: 1px solid var(--ms-border);
+        border-radius: 10px;
+        padding: 0.65rem 0.85rem;
+    }
+
+    .ms-bullet-icon {
+        flex-shrink: 0;
+        margin-top: 2px;
+        color: #4f46e5;
+    }
+
+    body.dark-mode .ms-bullet-icon {
+        color: #818cf8;
+    }
+
+    .ms-split-cards {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+    }
+
+    /* Transcript Box */
+    .ms-transcript-box {
+        background: var(--ms-bg-subtle);
+        border: 1px solid var(--ms-border);
+        border-radius: 10px;
+        padding: 1rem;
+        max-height: 360px;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.83rem;
+        line-height: 1.65;
+        color: var(--ms-text);
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .ms-copy-btn {
+        background: var(--ms-bg-subtle);
+        border: 1px solid var(--ms-border);
+        color: var(--ms-text);
+        border-radius: 7px;
+        padding: 0.35rem 0.7rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .ms-copy-btn:hover {
+        border-color: var(--ms-primary);
+        color: var(--ms-primary);
+    }
+
+    /* Empty / Generate Banner */
+    .ms-empty-cta {
+        text-align: center;
+        padding: 2.5rem 1.5rem;
+    }
+
+    .ms-empty-cta h2 {
+        font-size: 1.25rem;
+        font-weight: 800;
+        color: var(--ms-text);
+        margin: 0.5rem 0;
+    }
+
+    .ms-empty-cta p {
+        font-size: 0.9rem;
+        color: var(--ms-muted);
+        max-width: 520px;
+        margin: 0 auto 1.25rem;
+        line-height: 1.55;
+    }
+
+    /* Info List */
+    .ms-meta-table {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+    }
+
+    .ms-meta-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid var(--ms-border);
+        font-size: 0.85rem;
+    }
+
+    .ms-meta-row:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+    }
+
+    .ms-meta-k {
+        color: var(--ms-muted);
+        font-weight: 600;
+    }
+
+    .ms-meta-v {
+        color: var(--ms-text);
+        font-weight: 700;
+        text-align: right;
+    }
+
+    /* Engagement & Attendance Widgets */
+    .ms-progress-track {
+        height: 10px;
+        border-radius: 9999px;
+        background: var(--ms-bg-subtle);
+        border: 1px solid var(--ms-border);
+        overflow: hidden;
+        margin: 0.5rem 0 0.85rem;
+    }
+
+    .ms-progress-fill {
+        height: 100%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #4f46e5, #10b981);
+    }
+
+    .ms-status-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin-bottom: 0.85rem;
+    }
+
+    .ms-stat-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.25rem 0.65rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        border: 1px solid var(--ms-border);
+        background: var(--ms-bg-subtle);
+        color: var(--ms-text);
+    }
+
+    .ms-stat-pill.present {
+        background: rgba(16, 185, 129, 0.14);
+        border-color: rgba(16, 185, 129, 0.35);
+        color: #065f46;
+    }
+
+    .ms-stat-pill.late {
+        background: rgba(245, 158, 11, 0.16);
+        border-color: rgba(245, 158, 11, 0.4);
+        color: #92400e;
+    }
+
+    .ms-stat-pill.absent {
+        background: rgba(239, 68, 68, 0.14);
+        border-color: rgba(239, 68, 68, 0.35);
+        color: #991b1b;
+    }
+
+    body.dark-mode .ms-stat-pill.present { color: #6ee7b7; }
+    body.dark-mode .ms-stat-pill.late { color: #fcd34d; }
+    body.dark-mode .ms-stat-pill.absent { color: #fca5a5; }
+
+    .ms-roster-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        max-height: 300px;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+    }
+
+    .ms-roster-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.55rem 0.75rem;
+        border-radius: 9px;
+        background: var(--ms-bg-subtle);
+        border: 1px solid var(--ms-border);
+        font-size: 0.82rem;
+    }
+
+    .ms-roster-name {
+        font-weight: 700;
+        color: var(--ms-text);
+    }
+
+    .ms-roster-sub {
+        font-size: 0.74rem;
+        color: var(--ms-muted);
+    }
+
+    @media (max-width: 980px) {
+        .ms-main-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    @media (max-width: 640px) {
+        .ms-action-row {
+            justify-content: flex-start;
+        }
+        .ms-split-cards {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    @media print {
+        .classroom-tabs-bar, .hero-nav-pills, .ms-copy-btn {
+            display: none !important;
+        }
+        .ms-transcript-box, .ms-roster-list {
+            max-height: none;
+            overflow: visible;
+        }
     }
 </style>
 {% endblock %}
 
-{% block content %}
-<div class="under-development-container">
-    <div class="under-development-card">
-        <div class="dev-illustration" style="margin-bottom: 2rem;">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"
-                style="width: 100%; max-width: 350px; height: auto;">
-                <!-- Background blobs -->
-                <circle cx="320" cy="80" r="12" fill="#FFD166" opacity="0.8" />
-                <circle cx="80" cy="220" r="8" fill="#06D6A0" opacity="0.8" />
-                <rect x="50" y="70" width="15" height="15" rx="3" fill="#118AB2" opacity="0.2"
-                    transform="rotate(45 50 70)" />
+{% block session_badges_extra %}
+    {% if summary and summary.ai_engine %}
+    <div class="badge-glass" id="badgeAiEngine">
+        <i data-lucide="cpu" style="width: 15px; height: 15px;"></i>
+        {{ summary.ai_engine }}
+    </div>
+    {% endif %}
+    {% if summary and summary.transcript %}
+    <div class="badge-glass" style="background: rgba(16, 185, 129, 0.25); border-color: rgba(110, 231, 183, 0.45);">
+        <i data-lucide="mic" style="width: 15px; height: 15px;"></i>
+        Audio Transcribed
+    </div>
+    {% endif %}
+{% endblock %}
 
-                <!-- Browser Window -->
-                <rect x="70" y="90" width="260" height="160" rx="8" fill="#ffffff" stroke="#111827" stroke-width="4" />
-                <path d="M 70 120 L 330 120" stroke="#111827" stroke-width="4" />
+{% block session_hero_actions %}
+    {% if can_generate %}
+    <div class="ms-action-row">
+        {% if available_recordings %}
+        <select id="recordingSelect" class="ms-rec-select" aria-label="Select session recording for transcription">
+            <option value="">No audio recording (chat &amp; metrics only)</option>
+            {% for rec in available_recordings %}
+            <option value="{{ rec.id }}" {% if matched_recording and rec.id == matched_recording.id %}selected{% endif %}>
+                {{ rec.title|truncatechars:34 }}
+            </option>
+            {% endfor %}
+        </select>
+        {% endif %}
+        <button type="button" id="btnGenerateSummary" class="btn-hero-action" onclick="triggerSummaryGeneration()">
+            <i data-lucide="sparkles" style="width: 16px; height: 16px;"></i>
+            <span>{% if summary and summary.summary_text %}Regenerate AI Summary{% else %}Generate AI Summary{% endif %}</span>
+        </button>
+    </div>
+    <div id="summaryErrorBanner" class="ms-alert-inline" role="alert"></div>
+    {% endif %}
+{% endblock %}
 
-                <!-- Browser dots -->
-                <circle cx="90" cy="105" r="4" fill="#EF476F" />
-                <circle cx="105" cy="105" r="4" fill="#FFD166" />
-                <circle cx="120" cy="105" r="4" fill="#06D6A0" />
+{% block session_hero_pills %}
+    {% if summary and summary.summary_text %}
+    <button type="button" class="hero-pill-link" style="cursor: pointer;" onclick="downloadMarkdownSummary()">
+        <i data-lucide="download" style="width: 16px; height: 16px;"></i>
+        Export Notes (.md)
+    </button>
+    {% endif %}
+{% endblock %}
 
-                <!-- Code blocks -->
-                <rect x="100" y="140" width="120" height="12" rx="4" fill="#06D6A0" opacity="0.4" />
-                <rect x="100" y="165" width="200" height="8" rx="4" fill="#e5e7eb" />
-                <rect x="100" y="185" width="160" height="8" rx="4" fill="#e5e7eb" />
-                <rect x="100" y="205" width="180" height="8" rx="4" fill="#e5e7eb" />
+{% block session_content %}
+<div class="ms-page">
+    <!-- KPI Row (Meeting + Attendance + Engagement + Audio) -->
+    <section class="ms-kpi-grid" aria-label="Session overview metrics">
+        <div class="ms-kpi-card">
+            <span class="ms-kpi-label"><i data-lucide="user-check" style="width: 14px; height: 14px;"></i> Attendance Rate</span>
+            <div class="ms-kpi-value">{{ attendance.attendance_rate_pct }}%</div>
+            <div class="ms-kpi-sub">{{ attendance.attended_count }} of {{ attendance.enrolled_count|default:attendance.joined_count }} students attended</div>
+        </div>
+        <div class="ms-kpi-card">
+            <span class="ms-kpi-label"><i data-lucide="activity" style="width: 14px; height: 14px;"></i> Class Engagement</span>
+            <div class="ms-kpi-value">{{ engagement.class_score }}%</div>
+            <div class="ms-kpi-sub">Avg attention {{ engagement.avg_attention_score }}% &middot; {{ engagement.tracked_students }} tracked</div>
+        </div>
+        <div class="ms-kpi-card">
+            <span class="ms-kpi-label"><i data-lucide="clock" style="width: 14px; height: 14px;"></i> Session Duration</span>
+            <div class="ms-kpi-value">{{ meeting_info.actual_duration_mins }}m</div>
+            <div class="ms-kpi-sub">Scheduled {{ meeting_info.scheduled_duration_mins }}m &middot; {{ meeting_info.chat_count }} chat msgs</div>
+        </div>
+        <div class="ms-kpi-card">
+            <span class="ms-kpi-label"><i data-lucide="mic" style="width: 14px; height: 14px;"></i> Audio &amp; Recording</span>
+            <div class="ms-kpi-value">
+                {% if summary and summary.transcript %}Transcribed{% elif matched_recording %}Matched{% else %}None{% endif %}
+            </div>
+            <div class="ms-kpi-sub">
+                {% if matched_recording %}{{ matched_recording.title|truncatechars:30 }}{% else %}No recording attached yet{% endif %}
+            </div>
+        </div>
+    </section>
 
-                <!-- Floating tags -->
-                <text x="60" y="60" font-family="monospace" font-size="20" font-weight="bold" fill="#06D6A0"
-                    transform="rotate(-10 60 60)">AI</text>
-                <text x="280" y="270" font-family="monospace" font-size="20" font-weight="bold" fill="#06D6A0"
-                    transform="rotate(10 280 270)">Bot</text>
+    <!-- Main Content Grid -->
+    <div class="ms-main-grid">
+        <!-- Left Column: AI Summary, Key Points, Q&A, Recording Transcript -->
+        <div class="ms-col">
+            {% if summary and summary.summary_text %}
+            <article class="ms-card" id="summaryContentCard">
+                <div class="ms-card-head">
+                    <h2 class="ms-card-title"><i data-lucide="file-text" style="width: 18px; height: 18px; color: var(--ms-primary);"></i> Executive Session Summary</h2>
+                    <span class="ms-card-meta">Updated {{ summary.generated_at|date:"M d, Y • g:i A" }}</span>
+                </div>
+                <p class="ms-summary-body" id="summaryTextBody">{{ summary.summary_text }}</p>
+            </article>
 
-                <!-- Gears -->
-                <g stroke="#FFD166" stroke-width="4" fill="none">
-                    <circle cx="340" cy="190" r="16" />
-                    <path
-                        d="M340 166 v8 M340 206 v8 M316 190 h8 M356 190 h8 M323 173 l6 6 M351 201 l6 6 M323 207 l6 -6 M351 179 l6 -6"
-                        stroke-linecap="round" />
-                </g>
-                <g stroke="#FFD166" stroke-width="4" fill="none">
-                    <circle cx="100" cy="60" r="12" />
-                    <path
-                        d="M100 42 v6 M100 72 v6 M82 60 h6 M112 60 h6 M87 47 l4 4 M109 69 l4 4 M87 73 l4 -4 M109 47 l4 -4"
-                        stroke-linecap="round" />
-                </g>
+            {% if summary.topics_covered %}
+            <section class="ms-card">
+                <div class="ms-card-head">
+                    <h2 class="ms-card-title"><i data-lucide="tag" style="width: 18px; height: 18px; color: var(--ms-primary);"></i> Topics Covered</h2>
+                </div>
+                <div class="ms-topic-list">
+                    {% for topic in summary.topics_covered %}
+                    <span class="ms-topic-chip">{{ topic }}</span>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
 
-                <!-- Construction Tape over the window -->
-                <g transform="rotate(-5 200 170)">
-                    <rect x="50" y="160" width="300" height="24" fill="#FFD166" stroke="#111827" stroke-width="2" />
-                    <polygon points="90,160 110,160 80,184 60,184" fill="#111827" />
-                    <polygon points="150,160 170,160 140,184 120,184" fill="#111827" />
-                    <polygon points="210,160 230,160 200,184 180,184" fill="#111827" />
-                    <polygon points="270,160 290,160 260,184 240,184" fill="#111827" />
-                    <polygon points="330,160 350,160 320,184 300,184" fill="#111827" />
-                </g>
-            </svg>
+            {% if summary.key_points %}
+            <section class="ms-card">
+                <div class="ms-card-head">
+                    <h2 class="ms-card-title"><i data-lucide="list-checks" style="width: 18px; height: 18px; color: var(--ms-primary);"></i> Key Takeaways</h2>
+                </div>
+                <ul class="ms-bullet-list">
+                    {% for point in summary.key_points %}
+                    <li>
+                        <i data-lucide="check-circle-2" class="ms-bullet-icon" style="width: 16px; height: 16px;"></i>
+                        <span>{{ point }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% endif %}
+
+            {% if summary.questions_raised or summary.action_items %}
+            <div class="ms-split-cards">
+                <section class="ms-card">
+                    <div class="ms-card-head">
+                        <h2 class="ms-card-title"><i data-lucide="help-circle" style="width: 18px; height: 18px; color: #f59e0b;"></i> Questions Raised</h2>
+                    </div>
+                    {% if summary.questions_raised %}
+                    <ul class="ms-bullet-list">
+                        {% for q in summary.questions_raised %}
+                        <li>
+                            <i data-lucide="help-circle" class="ms-bullet-icon" style="width: 15px; height: 15px; color: #d97706;"></i>
+                            <span>{{ q }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="ms-card-meta">No unanswered student questions recorded.</p>
+                    {% endif %}
+                </section>
+
+                <section class="ms-card">
+                    <div class="ms-card-head">
+                        <h2 class="ms-card-title"><i data-lucide="clipboard-list" style="width: 18px; height: 18px; color: #10b981;"></i> Action Items</h2>
+                    </div>
+                    {% if summary.action_items %}
+                    <ul class="ms-bullet-list">
+                        {% for item in summary.action_items %}
+                        <li>
+                            <i data-lucide="arrow-right-circle" class="ms-bullet-icon" style="width: 15px; height: 15px; color: #059669;"></i>
+                            <span>{{ item }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="ms-card-meta">No follow-up action items noted.</p>
+                    {% endif %}
+                </section>
+            </div>
+            {% endif %}
+
+            <section class="ms-card">
+                <div class="ms-card-head">
+                    <h2 class="ms-card-title">
+                        <i data-lucide="mic" style="width: 18px; height: 18px; color: var(--ms-primary);"></i>
+                        Recording Audio Transcript
+                    </h2>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        {% if summary.source_recording %}
+                        <a href="{% url 'watch_recording' summary.source_recording.id %}" class="ms-copy-btn" style="text-decoration: none;">
+                            <i data-lucide="play-circle" style="width: 14px; height: 14px;"></i>
+                            <span>Watch Recording</span>
+                        </a>
+                        {% endif %}
+                        {% if summary.transcript %}
+                        <button type="button" class="ms-copy-btn" onclick="copyTranscriptText()">
+                            <i data-lucide="copy" style="width: 14px; height: 14px;"></i>
+                            <span id="copyTranscriptLabel">Copy</span>
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% if summary.transcript %}
+                <div class="ms-transcript-box" id="transcriptTextBox">{{ summary.transcript }}</div>
+                {% else %}
+                <p class="ms-card-meta" style="margin: 0;">
+                    {% if matched_recording %}
+                    A recording ({{ matched_recording.title }}) is linked — click <strong>Regenerate AI Summary</strong> above to extract its speech transcript.
+                    {% else %}
+                    No video or audio recording was attached to this session. Summary was built from live chat, attendance, and engagement data.
+                    {% endif %}
+                </p>
+                {% endif %}
+            </section>
+            {% else %}
+            <section class="ms-card ms-empty-cta">
+                <i data-lucide="sparkles" style="width: 42px; height: 42px; color: var(--ms-primary);"></i>
+                <h2>Ready to Generate AI Session Summary</h2>
+                <p>
+                    Generate a structured recap combining
+                    {% if matched_recording %}audio transcription from <strong>{{ matched_recording.title }}</strong>, {% endif %}
+                    <strong>{{ meeting_info.chat_count }}</strong> chat messages,
+                    <strong>{{ attendance.attended_count }}</strong> attendance records,
+                    and <strong>{{ engagement.class_score }}%</strong> engagement metrics.
+                </p>
+                {% if can_generate %}
+                <button type="button" class="btn-hero-action" onclick="triggerSummaryGeneration()">
+                    <i data-lucide="sparkles" style="width: 16px; height: 16px;"></i>
+                    <span>Generate Summary &amp; Transcript Now</span>
+                </button>
+                {% else %}
+                <span class="ms-stat-pill">Your instructor can generate the AI summary for this session.</span>
+                {% endif %}
+            </section>
+            {% endif %}
         </div>
 
-        <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--gray-900); margin-bottom: 0.5rem;">AI Summary Under
-            Construction</h2>
-        <p style="color: var(--gray-600); margin: 0 auto; max-width: 400px;">We're currently training our AI to generate
-            perfect meeting summaries. Check back soon!</p>
+        <!-- Right Sidebar: Meeting Info, Engagement Breakdown, Attendance Roster -->
+        <aside class="ms-col" aria-label="Meeting metadata, engagement, and attendance">
+            <section class="ms-card">
+                <div class="ms-card-head">
+                    <h2 class="ms-card-title"><i data-lucide="info" style="width: 18px; height: 18px; color: var(--ms-primary);"></i> Meeting Details</h2>
+                </div>
+                <div class="ms-meta-table">
+                    <div class="ms-meta-row">
+                        <span class="ms-meta-k">Host</span>
+                        <span class="ms-meta-v">{{ meeting_info.teacher_name }}</span>
+                    </div>
+                    <div class="ms-meta-row">
+                        <span class="ms-meta-k">Classroom</span>
+                        <span class="ms-meta-v">{% if meeting_info.classroom_title %}{{ meeting_info.classroom_title }}{% else %}Standalone{% endif %}</span>
+                    </div>
+                    <div class="ms-meta-row">
+                        <span class="ms-meta-k">Scheduled</span>
+                        <span class="ms-meta-v">{{ meeting.scheduled_time|default:meeting.created_at|date:"M d, Y • g:i A" }}</span>
+                    </div>
+                    {% if meeting.started_at %}
+                    <div class="ms-meta-row">
+                        <span class="ms-meta-k">Started</span>
+                        <span class="ms-meta-v">{{ meeting.started_at|date:"M d, Y • g:i A" }}</span>
+                    </div>
+                    {% endif %}
+                    {% if meeting.ended_at %}
+                    <div class="ms-meta-row">
+                        <span class="ms-meta-k">Ended</span>
+                        <span class="ms-meta-v">{{ meeting.ended_at|date:"M d, Y • g:i A" }}</span>
+                    </div>
+                    {% endif %}
+                    <div class="ms-meta-row">
+                        <span class="ms-meta-k">Session Code</span>
+                        <span class="ms-meta-v" style="font-family: monospace;">{{ meeting.meeting_code }}</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="ms-card">
+                <div class="ms-card-head">
+                    <h2 class="ms-card-title"><i data-lucide="bar-chart-3" style="width: 18px; height: 18px; color: var(--ms-primary);"></i> Engagement Metrics</h2>
+                    <span class="ms-card-meta">{{ engagement.class_score }}% Score</span>
+                </div>
+                <div style="font-size: 0.82rem; color: var(--ms-muted); display: flex; justify-content: space-between;">
+                    <span>Overall Attention &amp; Focus</span>
+                    <strong>{{ engagement.avg_attention_score }}%</strong>
+                </div>
+                <div class="ms-progress-track" aria-hidden="true">
+                    <div class="ms-progress-fill" style="width: {{ engagement.class_score|default:0 }}%;"></div>
+                </div>
+                {% if engagement.emotion_breakdown %}
+                <div class="ms-status-chips">
+                    {% for item in engagement.emotion_breakdown %}
+                    <span class="ms-stat-pill">
+                        <i data-lucide="smile" style="width: 13px; height: 13px;"></i>
+                        {{ item.emotion }}: {{ item.count }}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="ms-card-meta" style="margin: 0;">No facial engagement snapshots captured during this session.</p>
+                {% endif %}
+            </section>
+
+            <section class="ms-card">
+                <div class="ms-card-head">
+                    <h2 class="ms-card-title"><i data-lucide="users" style="width: 18px; height: 18px; color: var(--ms-primary);"></i> Attendance Roster</h2>
+                    <span class="ms-card-meta">{{ attendance.attended_count }} / {{ attendance.enrolled_count|default:attendance.joined_count }}</span>
+                </div>
+                <div class="ms-status-chips">
+                    <span class="ms-stat-pill present"><i data-lucide="check" style="width: 12px; height: 12px;"></i> Present: {{ attendance.present_count }}</span>
+                    {% if attendance.late_count %}
+                    <span class="ms-stat-pill late"><i data-lucide="clock" style="width: 12px; height: 12px;"></i> Late: {{ attendance.late_count }}</span>
+                    {% endif %}
+                    <span class="ms-stat-pill absent"><i data-lucide="x" style="width: 12px; height: 12px;"></i> Absent: {{ attendance.absent_count }}</span>
+                </div>
+
+                {% if attendance.rows %}
+                <div class="ms-roster-list">
+                    {% for row in attendance.rows %}
+                    <div class="ms-roster-item">
+                        <div>
+                            <div class="ms-roster-name">{{ row.name }}</div>
+                            <div class="ms-roster-sub">
+                                {{ row.verification_method }}{% if row.duration_secs %} &middot; {{ row.duration_fmt }}{% endif %}{% if row.engagement_score is not None %} &middot; {{ row.engagement_score }}% eng{% endif %}
+                            </div>
+                        </div>
+                        <span class="ms-stat-pill {% if row.status == 'present' %}present{% elif row.status == 'late' or row.status == 'partial' %}late{% else %}absent{% endif %}">
+                            {{ row.status_label }}
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="ms-card-meta" style="margin: 0;">No student attendance entries logged yet.</p>
+                {% endif %}
+            </section>
+        </aside>
     </div>
 </div>
+{% endblock %}
+
+{% block session_extra_js %}
+<script>
+function getCookie(name) {
+    const val = document.cookie.split('; ').find(r => r.startsWith(name + '='));
+    return val ? decodeURIComponent(val.split('=')[1]) : '';
+}
+
+async function triggerSummaryGeneration() {
+    const errBox = document.getElementById('summaryErrorBanner');
+    const recSelect = document.getElementById('recordingSelect');
+    if (errBox) {
+        errBox.style.display = 'none';
+        errBox.textContent = '';
+    }
+
+    const buttons = document.querySelectorAll('#btnGenerateSummary, .ms-empty-cta .btn-hero-action');
+    buttons.forEach(b => {
+        b.disabled = true;
+        b.dataset.origHtml = b.innerHTML;
+        b.innerHTML = '<span>Transcribing &amp; Generating...</span>';
+    });
+
+    const recordingId = recSelect ? recSelect.value : '';
+    try {
+        const res = await fetch("{% url 'generate_meeting_summary' meeting.meeting_code %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken'),
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify({
+                recording_id: recordingId || null,
+                include_audio: !!recordingId || {% if matched_recording %}true{% else %}false{% endif %},
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.status !== 'success') {
+            throw new Error(data.message || 'Failed to generate AI summary.');
+        }
+        window.location.reload();
+    } catch (err) {
+        if (errBox) {
+            errBox.textContent = err.message || 'Summary generation failed.';
+            errBox.style.display = 'block';
+        }
+        buttons.forEach(b => {
+            b.disabled = false;
+            if (b.dataset.origHtml) b.innerHTML = b.dataset.origHtml;
+        });
+    }
+}
+
+function copyTranscriptText() {
+    const box = document.getElementById('transcriptTextBox');
+    const label = document.getElementById('copyTranscriptLabel');
+    if (!box) return;
+    navigator.clipboard.writeText(box.textContent).then(() => {
+        if (label) {
+            label.textContent = 'Copied!';
+            setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+        }
+    });
+}
+
+function downloadMarkdownSummary() {
+    const summaryEl = document.getElementById('summaryTextBody');
+    const transcriptEl = document.getElementById('transcriptTextBox');
+    const lines = [
+        "# {{ meeting.title|escapejs }} — AI Session Summary",
+        "",
+        "- **Meeting Code:** {{ meeting.meeting_code|escapejs }}",
+        "- **Classroom:** {{ meeting_info.classroom_title|default:'Standalone'|escapejs }}",
+        "- **Host:** {{ meeting_info.teacher_name|escapejs }}",
+        "- **Duration:** {{ meeting_info.actual_duration_mins }}m",
+        "- **Attendance:** {{ attendance.attended_count }} / {{ attendance.enrolled_count|default:attendance.joined_count }} ({{ attendance.attendance_rate_pct }}%)",
+        "- **Class Engagement Score:** {{ engagement.class_score }}%",
+        "",
+        "## Executive Summary",
+        summaryEl ? summaryEl.textContent.trim() : "",
+        "",
+        "## Key Takeaways",
+        {% if summary and summary.key_points %}
+        {% for pt in summary.key_points %}"- {{ pt|escapejs }}",{% endfor %}
+        {% endif %}
+        "",
+        "## Questions Raised",
+        {% if summary and summary.questions_raised %}
+        {% for q in summary.questions_raised %}"- {{ q|escapejs }}",{% endfor %}
+        {% endif %}
+        "",
+        "## Action Items",
+        {% if summary and summary.action_items %}
+        {% for act in summary.action_items %}"- {{ act|escapejs }}",{% endfor %}
+        {% endif %}
+    ];
+    if (transcriptEl && transcriptEl.textContent.trim()) {
+        lines.push("", "## Audio Transcript", "", transcriptEl.textContent.trim());
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "{{ meeting.meeting_code|slugify }}-summary.md";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+}
+</script>
 {% endblock %}

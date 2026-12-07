@@ -29,13 +29,13 @@
 <rect x="210.67" y="124" width="142" height="68" fill="#fff" stroke="#000" stroke-width="0.8" />
 <text x="281.66999999999996" y="145.65" font-family="Times New Roman, Liberation Serif, serif" font-size="10.6" font-weight="bold" text-anchor="middle" fill="#000">Nginx proxy</text>
 <text x="281.66999999999996" y="163.55" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">TLS termination</text>
-<text x="281.66999999999996" y="173.95000000000002" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">static / media files</text>
+<text x="281.66999999999996" y="173.95000000000002" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">staticfiles / media proxy</text>
 <text x="281.66999999999996" y="184.35000000000002" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">:443</text>
 <rect x="385.33" y="124" width="142" height="68" fill="#fff" stroke="#000" stroke-width="0.8" />
 <text x="456.33" y="145.65" font-family="Times New Roman, Liberation Serif, serif" font-size="10.6" font-weight="bold" text-anchor="middle" fill="#000">Django core</text>
 <text x="456.33" y="163.55" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">Daphne ASGI :8002–:8007</text>
 <text x="456.33" y="173.95000000000002" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">11 apps, 57 custom models</text>
-<text x="456.33" y="184.35000000000002" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">620 URL routes</text>
+<text x="456.33" y="184.35000000000002" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">622 URL routes</text>
 <rect x="560" y="124" width="142" height="68" fill="#fff" stroke="#000" stroke-width="0.8" />
 <text x="631.0" y="145.65" font-family="Times New Roman, Liberation Serif, serif" font-size="10.6" font-weight="bold" text-anchor="middle" fill="#000">Camera gateway</text>
 <text x="631.0" y="163.55" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">Daphne ASGI + OpenCV</text>
@@ -47,15 +47,15 @@
 <text x="107.0" y="303.95" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">SFace 128-D embedding</text>
 <text x="107.0" y="314.34999999999997" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">ROI / motion liveness</text>
 <rect x="210.67" y="244" width="142" height="88" fill="#fff" stroke="#000" stroke-width="0.8" />
-<text x="281.66999999999996" y="275.65" font-family="Times New Roman, Liberation Serif, serif" font-size="10.6" font-weight="bold" text-anchor="middle" fill="#000">Hybrid RAG</text>
+<text x="281.66999999999996" y="275.65" font-family="Times New Roman, Liberation Serif, serif" font-size="10.6" font-weight="bold" text-anchor="middle" fill="#000">Hybrid RAG &amp; AI</text>
 <text x="281.66999999999996" y="293.54999999999995" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">Gemini / Ollama :11434</text>
 <text x="281.66999999999996" y="303.95" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">gemini / nomic-embed</text>
-<text x="281.66999999999996" y="314.34999999999997" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">Gemini SSE / phi LLM</text>
+<text x="281.66999999999996" y="314.34999999999997" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">SSE RAG, audio summary</text>
 <rect x="385.33" y="244" width="142" height="88" fill="#fff" stroke="#000" stroke-width="0.8" />
 <text x="456.33" y="275.65" font-family="Times New Roman, Liberation Serif, serif" font-size="10.6" font-weight="bold" text-anchor="middle" fill="#000">Celery workers</text>
 <text x="456.33" y="293.54999999999995" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">Async jobs:</text>
-<text x="456.33" y="303.95" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">proxy, waveform,</text>
-<text x="456.33" y="314.34999999999997" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">filmstrip, export</text>
+<text x="456.33" y="303.95" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">proxy, waveform, export</text>
+<text x="456.33" y="314.34999999999997" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">RAG index, AI summary</text>
 <rect x="560" y="244" width="142" height="88" fill="#D9D9D9" stroke="#000" stroke-width="1.6" />
 <text x="631.0" y="275.65" font-family="Times New Roman, Liberation Serif, serif" font-size="10.6" font-weight="bold" text-anchor="middle" fill="#000">EduMiCompressionService</text>
 <text x="631.0" y="293.54999999999995" font-family="Times New Roman, Liberation Serif, serif" font-size="9.2" text-anchor="middle" fill="#000">FFmpeg, FFprobe, Pillow</text>
@@ -82,7 +82,15 @@
 <polyline points="631,74 631,124" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
 <rect x="634" y="93.4" width="48.9" height="11" fill="#fff"/>
 <text x="637" y="102.0" font-family="Times New Roman, Liberation Serif, serif" font-size="8.8" font-style="italic" text-anchor="start" fill="#000">RTSP / HTTP</text>
-<polyline points="352.67,158.0 385.33,158.0" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+<polyline points="210.67,158.0 178,158.0" fill="none" stroke="#000" stroke-width="0.9" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="194.33" y="151.0" font-family="Times New Roman, Liberation Serif, serif" font-size="8.2" font-style="italic" text-anchor="middle" fill="#000">WSS</text>
+<text x="194.33" y="169.0" font-family="Times New Roman, Liberation Serif, serif" font-size="8.2" font-style="italic" text-anchor="middle" fill="#000">:7880</text>
+<polyline points="352.67,158.0 385.33,158.0" fill="none" stroke="#000" stroke-width="0.9" marker-start="url(#a)" marker-end="url(#a)"/>
+<polyline points="527.33,158.0 560,158.0" fill="none" stroke="#000" stroke-width="0.9" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="543.67" y="151.0" font-family="Times New Roman, Liberation Serif, serif" font-size="8.2" font-style="italic" text-anchor="middle" fill="#000">HMAC</text>
+<polyline points="342,124 342,107 596,107 596,124" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+<rect x="441" y="96.5" width="56" height="10.5" fill="#fff"/>
+<text x="469" y="104.5" font-family="Times New Roman, Liberation Serif, serif" font-size="8.4" font-style="italic" text-anchor="middle" fill="#000">MJPEG /feed/</text>
 <polyline points="456,192 456,244" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
 <rect x="459" y="212.4" width="45.0" height="11" fill="#fff"/>
 <text x="462" y="221.0" font-family="Times New Roman, Liberation Serif, serif" font-size="8.8" font-style="italic" text-anchor="start" fill="#000">task queue</text>
@@ -95,10 +103,10 @@
 <rect x="634" y="212.4" width="41.1" height="11" fill="#fff"/>
 <text x="637" y="221.0" font-family="Times New Roman, Liberation Serif, serif" font-size="8.8" font-style="italic" text-anchor="start" fill="#000">recording</text>
 <polyline points="527.33,288.0 560,288.0" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
-<polyline points="107,332 107,384" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+<polyline points="107,332 107,384" fill="none" stroke="#000" stroke-width="0.9" marker-start="url(#a)" marker-end="url(#a)"/>
 <rect x="110" y="352.4" width="84.0" height="11" fill="#fff"/>
 <text x="113" y="361.0" font-family="Times New Roman, Liberation Serif, serif" font-size="8.8" font-style="italic" text-anchor="start" fill="#000">encrypted embeddings</text>
-<polyline points="230,332 230,384" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
+<polyline points="230,332 230,384" fill="none" stroke="#000" stroke-width="0.9" marker-start="url(#a)" marker-end="url(#a)"/>
 <rect x="233" y="352.4" width="56.699999999999996" height="11" fill="#fff"/>
 <text x="236" y="361.0" font-family="Times New Roman, Liberation Serif, serif" font-size="8.8" font-style="italic" text-anchor="start" fill="#000">chunk vectors</text>
 <polyline points="430,332 430,384" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#a)" marker-start="url(#a)"/>
@@ -111,5 +119,5 @@
 <text x="58" y="464.5" font-family="Times New Roman, Liberation Serif, serif" font-size="8.8" text-anchor="start" fill="#000">Shared compression layer (project contribution)</text>
 <line x1="268" y1="461" x2="292" y2="461" stroke="#000" stroke-width="0.9" marker-end="url(#a)"/>
 <text x="298" y="464.5" font-family="Times New Roman, Liberation Serif, serif" font-size="8.8" text-anchor="start" fill="#000">Request or data flow (double arrow: two-way)</text>
-<text x="36" y="482" font-family="Times New Roman, Liberation Serif, serif" font-size="8.8" text-anchor="start" fill="#000">All application and processing components persist state through the Django ORM, Redis Channels and the media store. All services run on the campus network.</text>
+<text x="36" y="482" font-family="Times New Roman, Liberation Serif, serif" font-size="8.5" text-anchor="start" fill="#000">Core services run on-premise via Django ORM, Redis Channels, and the media store; external Gemini API is optional with local Ollama fallback.</text>
 </svg>

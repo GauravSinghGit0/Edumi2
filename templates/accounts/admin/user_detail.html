@@ -23,6 +23,7 @@
       <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
         {% include "components/admin/user_avatar.html" with user=target_user size=72 avatar_only=True %}
         <div>
+          <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-primary); margin-bottom: 0.2rem;">360 Profile</div>
           <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; margin-bottom: 0.35rem;">
             <h1 style="margin: 0; font-size: 1.5rem; font-weight: 800;">{{ target_user.get_full_name|default:target_user.username }}</h1>
             {% if role == 'admin' %}

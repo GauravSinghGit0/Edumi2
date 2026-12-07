@@ -1,44 +1,152 @@
-{% extends 'layouts/sidebar_base.html' %}
+{% extends 'layouts/classroom_session_base.html' %}
 {% load static %}
 
-{% block page_title %}Attendance Report - {{ meeting.title }}{% endblock %}
-
-{% block content %}
+{% block session_extra_css %}
 <style>
-    /* Table styling preserved from original layout */
-    .participant-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--gray-200); gap: 1rem; transition: background 0.15s; }
+    .att-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+    .att-kpi-card {
+        background: var(--color-bg-card, #ffffff);
+        border: 1px solid var(--color-border, #e2e8f0);
+        border-radius: 14px;
+        padding: 1.15rem 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+    }
+    .att-kpi-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .att-kpi-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--color-text-muted, #64748b);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .att-kpi-num {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: var(--color-text-main, #0f172a);
+        line-height: 1.2;
+    }
+
+    .participant-row {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto;
+        align-items: center;
+        padding: 1rem 0;
+        border-bottom: 1px solid var(--stream-border, var(--color-border, #e2e8f0));
+        gap: 1rem;
+        transition: background 0.15s;
+    }
     .participant-row:last-child { border-bottom: none; }
-    .participant-row:hover { background: var(--gray-50); border-radius: 8px; padding-left: 0.5rem; padding-right: 0.5rem; margin-left: -0.5rem; margin-right: -0.5rem; }
-    
-    .participant-row-header { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; padding: 0.75rem 0; border-bottom: 1px solid var(--gray-200); gap: 1rem; margin-bottom: 0.5rem; }
-    .participant-row-header span { font-size: 0.75rem; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.05em; }
+    .participant-row:hover {
+        background: var(--stream-hover-bg, var(--color-bg-hover, #f8fafc));
+        border-radius: 10px;
+        padding-left: 0.65rem;
+        padding-right: 0.65rem;
+        margin-left: -0.65rem;
+        margin-right: -0.65rem;
+    }
+
+    .participant-row-header {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid var(--stream-border, var(--color-border, #e2e8f0));
+        gap: 1rem;
+        margin-bottom: 0.5rem;
+    }
+    .participant-row-header span {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--stream-text-muted, var(--color-text-muted, #64748b));
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
 
     .user-info { display: flex; align-items: center; gap: 0.75rem; }
-    .user-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-    .user-name { font-weight: 600; color: var(--gray-900); font-size: 0.9rem; }
-    .user-meta { font-size: 0.75rem; color: var(--gray-500); }
+    .user-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 1.5px solid var(--stream-border, #e2e8f0); }
+    .user-name { font-weight: 700; color: var(--stream-text-main, var(--color-text-main, #0f172a)); font-size: 0.9rem; }
+    .user-meta { font-size: 0.76rem; color: var(--stream-text-muted, var(--color-text-muted, #64748b)); }
 
-    .badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
-    .badge-live { background: rgba(16, 185, 129, 0.1); color: #059669; }
-    .badge-offline { background: var(--gray-100); color: var(--gray-600); }
+    .att-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+    .badge-live { background: rgba(16, 185, 129, 0.14); color: #059669; }
+    .badge-offline { background: var(--stream-hover-bg, #f1f5f9); color: var(--stream-text-muted, #64748b); border: 1px solid var(--stream-border, #e2e8f0); }
+    .badge-join { background: rgba(16, 185, 129, 0.14); color: #059669; }
+    .badge-leave { background: rgba(239, 68, 68, 0.14); color: #dc2626; }
+    body.dark-mode .badge-live,
+    body.dark-mode .badge-join { color: #6ee7b7; }
+    body.dark-mode .badge-leave { color: #fca5a5; }
 
-    .time-val { font-size: 0.875rem; font-weight: 600; color: var(--gray-800); font-variant-numeric: tabular-nums; }
-    .total-time { font-size: 0.875rem; font-weight: 700; color: var(--primary); }
+    .time-val { font-size: 0.875rem; font-weight: 600; color: var(--stream-text-main, var(--color-text-main, #0f172a)); font-variant-numeric: tabular-nums; }
+    .total-time { font-size: 0.875rem; font-weight: 700; color: var(--stream-primary, #4f46e5); }
 
-    .sessions-panel { display: none; background: var(--gray-50); border-radius: 8px; padding: 1rem 1.5rem; margin-top: 0.5rem; }
+    .sessions-panel {
+        display: none;
+        background: var(--stream-hover-bg, var(--color-bg-hover, #f8fafc));
+        border: 1px solid var(--stream-border, var(--color-border, #e2e8f0));
+        border-radius: 10px;
+        padding: 1rem 1.25rem;
+        margin-top: 0.5rem;
+    }
     .sessions-panel.open { display: block; }
-    .sessions-title { font-size: 0.75rem; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.75rem; }
-    .session-item { display: grid; grid-template-columns: 24px 1fr 1fr 1fr; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem; background: var(--white); border-radius: 0.5rem; border: 1px solid var(--gray-200); font-size: 0.8rem; }
-    .session-num { width: 24px; height: 24px; border-radius: 50%; background: var(--gray-200); color: var(--gray-700); font-size: 0.7rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .session-item.in-progress { border-color: var(--primary); background: rgba(139, 92, 246, 0.05); }
-    .session-item.in-progress .session-num { background: var(--primary); color: white; }
+    .sessions-title { font-size: 0.75rem; font-weight: 700; color: var(--stream-text-muted, #64748b); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.75rem; }
+    .session-timeline { display: flex; flex-direction: column; gap: 0.5rem; }
+    .session-item {
+        display: grid;
+        grid-template-columns: 24px 1fr 1fr 1fr;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.65rem 0.85rem;
+        background: var(--stream-bg-card, var(--color-bg-card, #ffffff));
+        border-radius: 8px;
+        border: 1px solid var(--stream-border, var(--color-border, #e2e8f0));
+        font-size: 0.8rem;
+    }
+    .session-num {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--stream-hover-bg, #e2e8f0);
+        color: var(--stream-text-main, #334155);
+        font-size: 0.72rem;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .session-item.in-progress { border-color: var(--stream-primary, #4f46e5); background: rgba(99, 102, 241, 0.06); }
+    .session-item.in-progress .session-num { background: var(--stream-primary, #4f46e5); color: #ffffff; }
     .sess-field { display: flex; flex-direction: column; gap: 0.15rem; }
-    .sess-field label { font-size: 0.65rem; color: var(--gray-500); font-weight: 600; text-transform: uppercase; }
-    .sess-field span { font-weight: 600; color: var(--gray-900); font-variant-numeric: tabular-nums; }
-    .sess-duration { font-weight: 700; color: var(--primary); }
+    .sess-field label { font-size: 0.65rem; color: var(--stream-text-muted, #64748b); font-weight: 700; text-transform: uppercase; }
+    .sess-field span { font-weight: 600; color: var(--stream-text-main, #0f172a); font-variant-numeric: tabular-nums; }
+    .sess-duration { font-weight: 700; color: var(--stream-primary, #4f46e5); }
+
+    .empty-state {
+        text-align: center;
+        padding: 3rem 1.5rem;
+        color: var(--stream-text-muted, #64748b);
+    }
 
     @media print {
-        .att-actions, .btn-sm, .sidebar, .topbar, .sidebar-overlay { display: none !important; }
+        .classroom-tabs-bar, .hero-nav-pills, .btn-sm, .sidebar, .topbar, .sidebar-overlay { display: none !important; }
         .main-content { margin-left: 0 !important; }
         .sessions-panel { display: block !important; }
     }
@@ -52,210 +160,180 @@
         .session-item > .sess-field:last-child { display: none; }
     }
 </style>
+{% endblock %}
 
-<div class="page-container">
-    <div class="page-header-flat">
-        <div>
-            <h1>Attendance Report</h1>
-            <p>{{ meeting.title }} &mdash; Code: <strong>{{ meeting.meeting_code }}</strong> &mdash; {{ meeting.scheduled_time|date:"d M Y, H:i" }}</p>
-        </div>
-        <div class="d-flex gap-2">
-            <button onclick="window.print()" class="btn btn-outline-secondary" style="border-radius: 8px; font-weight: 600; padding: 0.5rem 1rem;">
-                <i data-lucide="printer" style="width: 18px; margin-right: 6px;"></i> Print
-            </button>
-            <a href="javascript:history.back()" class="btn-primary-gradient">
-                <i data-lucide="arrow-left" style="width: 18px; margin-right: 6px;"></i> Back
-            </a>
-        </div>
-    </div>
+{% block session_hero_actions %}
+    <button type="button" onclick="window.print()" class="btn-hero-action" style="background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.28); box-shadow: none;">
+        <i data-lucide="printer" style="width: 16px; height: 16px;"></i>
+        <span>Print Report</span>
+    </button>
+{% endblock %}
 
+{% block session_content %}
     <!-- Summary Stats -->
-    <div class="row g-4 mb-4">
-        <div class="col-12 col-sm-6 col-lg-3">
-            <div class="flat-card h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <span class="text-muted font-weight-bold small text-uppercase">Participants</span>
-                    <div class="p-2 bg-primary-soft text-primary-soft rounded-3">
-                        <i data-lucide="users" style="width: 20px; height: 20px;"></i>
-                    </div>
-                </div>
-                <h3 class="font-weight-bold text-dark mb-1" style="font-size: 1.75rem;">{{ participants.count }}</h3>
+    <div class="att-kpi-grid">
+        <div class="att-kpi-card">
+            <div class="att-kpi-head">
+                <span class="att-kpi-label">Participants</span>
+                <i data-lucide="users" style="width: 18px; height: 18px; color: #4f46e5;"></i>
+            </div>
+            <div class="att-kpi-num">{{ participants.count }}</div>
+        </div>
+        <div class="att-kpi-card">
+            <div class="att-kpi-head">
+                <span class="att-kpi-label">Duration</span>
+                <i data-lucide="clock" style="width: 18px; height: 18px; color: #10b981;"></i>
+            </div>
+            <div class="att-kpi-num">{{ meeting.duration_minutes }}m</div>
+        </div>
+        <div class="att-kpi-card">
+            <div class="att-kpi-head">
+                <span class="att-kpi-label">Session Status</span>
+                <i data-lucide="calendar" style="width: 18px; height: 18px; color: #f59e0b;"></i>
+            </div>
+            <div class="att-kpi-num" style="font-size: 1.15rem;">
+                {% if meeting.status == 'live' %}<span class="att-badge badge-live">&#9679; Live</span>
+                {% elif meeting.status == 'ended' %}<span class="att-badge badge-offline">Ended</span>
+                {% else %}<span class="att-badge badge-offline">{{ meeting.status|capfirst }}</span>{% endif %}
             </div>
         </div>
-        <div class="col-12 col-sm-6 col-lg-3">
-            <div class="flat-card h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <span class="text-muted font-weight-bold small text-uppercase">Duration</span>
-                    <div class="p-2 bg-success-soft text-success-soft rounded-3">
-                        <i data-lucide="clock" style="width: 20px; height: 20px;"></i>
-                    </div>
-                </div>
-                <h3 class="font-weight-bold text-dark mb-1" style="font-size: 1.75rem;">{{ meeting.duration_minutes }}m</h3>
+        <div class="att-kpi-card">
+            <div class="att-kpi-head">
+                <span class="att-kpi-label">Currently Live</span>
+                <i data-lucide="user-check" style="width: 18px; height: 18px; color: #0ea5e9;"></i>
             </div>
-        </div>
-        <div class="col-12 col-sm-6 col-lg-3">
-            <div class="flat-card h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <span class="text-muted font-weight-bold small text-uppercase">Status</span>
-                    <div class="p-2 bg-warning-soft text-warning-soft rounded-3">
-                        <i data-lucide="calendar" style="width: 20px; height: 20px;"></i>
-                    </div>
-                </div>
-                <h3 class="font-weight-bold text-dark mb-1" style="font-size: 1.25rem;">
-                    {% if meeting.status == 'live' %}<span class="badge badge-live">&#9679; Live</span>
-                    {% elif meeting.status == 'ended' %}<span class="badge badge-offline">Ended</span>
-                    {% else %}<span class="badge badge-offline">{{ meeting.status|capfirst }}</span>{% endif %}
-                </h3>
-            </div>
-        </div>
-        <div class="col-12 col-sm-6 col-lg-3">
-            <div class="flat-card h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <span class="text-muted font-weight-bold small text-uppercase">Currently Live</span>
-                    <div class="p-2 bg-info-soft text-info-soft rounded-3">
-                        <i data-lucide="user-check" style="width: 20px; height: 20px;"></i>
-                    </div>
-                </div>
-                <h3 class="font-weight-bold text-dark mb-1" style="font-size: 1.75rem;">{{ live_count }}</h3>
-            </div>
+            <div class="att-kpi-num">{{ live_count }}</div>
         </div>
     </div>
 
     <!-- Attendance Table -->
-    <div class="flat-card">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h4 class="font-weight-bold text-dark m-0" style="font-size: 1.25rem;">Session Details</h4>
-            <button class="btn btn-sm btn-outline-secondary" id="expandAllBtn" onclick="toggleExpandAll()">Expand All</button>
+    <div class="section-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
+            <h2 class="section-title" style="margin: 0;"><i data-lucide="clipboard-check"></i> Session Attendance Details</h2>
+            <button type="button" class="btn-outline-action" id="expandAllBtn" onclick="toggleExpandAll()">Expand All</button>
         </div>
 
-    {% if participant_data %}
-    <div class="participant-row-header">
-        <span>Student</span>
-        <span>Status</span>
-        <span>First Joined</span>
-        <span>Last Left</span>
-        <span>Total Time</span>
-        <span>Sessions</span>
-    </div>
+        {% if participant_data %}
+        <div class="participant-row-header">
+            <span>Student</span>
+            <span>Status</span>
+            <span>First Joined</span>
+            <span>Last Left</span>
+            <span>Total Time</span>
+            <span>Sessions</span>
+        </div>
 
-    {% for pd in participant_data %}
-    {% with p=pd.participant %}
-    <div id="row-{{ p.id }}">
-        <div class="participant-row">
-            <!-- Student Info -->
-            <div class="user-info">
-                <img src="{% if p.user.userprofile %}{{ p.user.userprofile.get_profile_picture_url }}{% else %}https://ui-avatars.com/api/?name={{ p.user.get_full_name|default:p.user.username|urlencode }}&background=6366f1&color=fff&size=36{% endif %}"
-                     class="user-avatar" alt="{{ p.user.username }}" onerror="this.src='https://ui-avatars.com/api/?name={{ p.user.get_full_name|default:p.user.username|urlencode }}&background=6366f1&color=fff&size=36'">
+        {% for pd in participant_data %}
+        {% with p=pd.participant %}
+        <div id="row-{{ p.id }}">
+            <div class="participant-row">
+                <!-- Student Info -->
+                <div class="user-info">
+                    <img src="{% if p.user.userprofile %}{{ p.user.userprofile.get_profile_picture_url }}{% else %}https://ui-avatars.com/api/?name={{ p.user.get_full_name|default:p.user.username|urlencode }}&background=6366f1&color=fff&size=36{% endif %}"
+                         class="user-avatar" alt="{{ p.user.username }}" onerror="this.src='https://ui-avatars.com/api/?name={{ p.user.get_full_name|default:p.user.username|urlencode }}&background=6366f1&color=fff&size=36'">
+                    <div>
+                        <div class="user-name">{% if p.user.userprofile %}{{ p.user.userprofile.get_display_name }}{% else %}{{ p.user.get_full_name|default:p.user.username }}{% endif %}</div>
+                        <div class="user-meta">@{{ p.user.username }}</div>
+                    </div>
+                </div>
+
+                <!-- Live / Offline -->
                 <div>
-                    <div class="user-name">{% if p.user.userprofile %}{{ p.user.userprofile.get_display_name }}{% else %}{{ p.user.get_full_name|default:p.user.username }}{% endif %}</div>
-                    <div class="user-meta">@{{ p.user.username }}</div>
+                    {% if p.is_active %}
+                        <span class="att-badge badge-live">&#9679; Live Now</span>
+                    {% else %}
+                        <span class="att-badge badge-offline">Offline</span>
+                    {% endif %}
+                    {% if pd.session_count > 1 %}
+                        <span class="att-badge" style="background: rgba(245, 158, 11, 0.15); color: #b45309; margin-left: 0.35rem;">
+                            Multiple Entries
+                        </span>
+                    {% endif %}
+                </div>
+
+                <!-- First Joined -->
+                <div class="time-val">
+                    {% if pd.sessions %}{{ pd.sessions.0.joined|date:"H:i:s" }}{% else %}—{% endif %}
+                </div>
+
+                <!-- Last Left -->
+                <div class="time-val">
+                    {% if p.left_at and not p.is_active %}
+                        {{ p.left_at|date:"H:i:s" }}
+                    {% elif p.is_active %}
+                        <span style="color: var(--stream-primary, #4f46e5); font-style: italic;">In meeting</span>
+                    {% else %}—{% endif %}
+                </div>
+
+                <!-- Total Time -->
+                <div class="total-time">{{ pd.total_fmt }}</div>
+
+                <!-- Expand sessions -->
+                <div>
+                    <button type="button" class="btn-outline-action" style="padding: 0.35rem 0.75rem; font-size: 0.75rem;" onclick="toggleSessions('{{ p.id }}')">
+                        {{ pd.session_count }} Session{{ pd.session_count|pluralize }}
+                    </button>
                 </div>
             </div>
 
-            <!-- Live / Offline -->
-            <div>
-                {% if p.is_active %}
-                    <span class="badge badge-live">&#9679; Live Now</span>
-                {% else %}
-                    <span class="badge badge-offline">Offline</span>
-                {% endif %}
-                
-                {% if pd.session_count > 1 %}
-                    <span class="badge badge-amber" style="background: rgba(245, 158, 11, 0.15); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.2); margin-left: 0.5rem;">
-                        ⚠️ Multiple Entries
-                    </span>
-                {% endif %}
-            </div>
-
-            <!-- First Joined -->
-            <div class="time-val">
+            <!-- Expandable Session Timeline -->
+            <div id="sessions-{{ p.id }}" class="sessions-panel">
+                <div class="sessions-title">Session Timeline</div>
                 {% if pd.sessions %}
-                    {{ pd.sessions.0.joined|date:"H:i:s" }}
-                {% else %}—{% endif %}
-            </div>
-
-            <!-- Last Left -->
-            <div class="time-val">
-                {% if p.left_at and not p.is_active %}
-                    {{ p.left_at|date:"H:i:s" }}
-                {% elif p.is_active %}
-                    <span style="color:var(--primary); font-style: italic;">In meeting</span>
-                {% else %}—{% endif %}
-            </div>
-
-            <!-- Total Time -->
-            <div class="total-time">{{ pd.total_fmt }}</div>
-
-            <!-- Expand sessions -->
-            <div>
-                <button class="btn-sm" onclick="toggleSessions('{{ p.id }}')">
-                    {{ pd.session_count }} Session{{ pd.session_count|pluralize }}
-                </button>
-            </div>
-        </div>
-
-        <!-- Expandable Session Timeline -->
-        <div id="sessions-{{ p.id }}" class="sessions-panel">
-            <div class="sessions-title">Session Timeline</div>
-            {% if pd.sessions %}
-            <div class="session-timeline">
-                {% for sess in pd.sessions %}
-                <div class="session-item {% if sess.active %}in-progress{% endif %}">
-                    <div class="session-num">{{ forloop.counter }}</div>
-                    <div class="sess-field">
-                        <label>Joined</label>
-                        <span>{{ sess.joined|date:"H:i:s" }}</span>
+                <div class="session-timeline">
+                    {% for sess in pd.sessions %}
+                    <div class="session-item {% if sess.active %}in-progress{% endif %}">
+                        <div class="session-num">{{ forloop.counter }}</div>
+                        <div class="sess-field">
+                            <label>Joined</label>
+                            <span>{{ sess.joined|date:"H:i:s" }}</span>
+                        </div>
+                        <div class="sess-field">
+                            <label>Left</label>
+                            {% if sess.left %}
+                                <span>{{ sess.left|date:"H:i:s" }}</span>
+                            {% else %}
+                                <span class="att-badge badge-live" style="font-size: 0.7rem;">In Meeting</span>
+                            {% endif %}
+                        </div>
+                        <div class="sess-field">
+                            <label>Duration</label>
+                            <span class="sess-duration">{{ sess.duration_fmt }}</span>
+                        </div>
                     </div>
-                    <div class="sess-field">
-                        <label>Left</label>
-                        {% if sess.left %}
-                            <span>{{ sess.left|date:"H:i:s" }}</span>
-                        {% else %}
-                            <span class="badge badge-active" style="font-size:0.7rem;">In Meeting</span>
-                        {% endif %}
-                    </div>
-                    <div class="sess-field">
-                        <label>Duration</label>
-                        <span class="sess-duration">{{ sess.duration_fmt }}</span>
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-            {% else %}
-            <p style="color:var(--text-muted); font-size:0.85rem;">No session logs recorded yet.</p>
-            {% endif %}
-
-            <!-- Raw log events -->
-            {% if pd.logs %}
-            <div style="margin-top: 1rem;">
-                <div class="sessions-title">Raw Events</div>
-                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem;">
-                    {% for log in pd.logs %}
-                    <span class="badge {% if log.event_type == 'join' %}badge-join{% else %}badge-leave{% endif %}">
-                        {{ log.get_event_type_display }}: {{ log.timestamp|date:"H:i:s" }}
-                    </span>
                     {% endfor %}
                 </div>
+                {% else %}
+                <p style="color: var(--stream-text-muted); font-size: 0.85rem;">No session logs recorded yet.</p>
+                {% endif %}
+
+                {% if pd.logs %}
+                <div style="margin-top: 1rem;">
+                    <div class="sessions-title">Raw Events</div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem;">
+                        {% for log in pd.logs %}
+                        <span class="att-badge {% if log.event_type == 'join' %}badge-join{% else %}badge-leave{% endif %}">
+                            {{ log.get_event_type_display }}: {{ log.timestamp|date:"H:i:s" }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
             </div>
-            {% endif %}
         </div>
+        {% endwith %}
+        {% endfor %}
+        {% else %}
+        <div class="empty-state">
+            <i data-lucide="users" style="width: 44px; height: 44px; margin-bottom: 0.75rem; opacity: 0.5;"></i>
+            <p style="font-weight: 700; font-size: 1rem; margin: 0;">No attendance data recorded yet.</p>
+            <p style="font-size: 0.875rem; margin: 0.35rem 0 0 0;">Attendance is automatically tracked when students join and leave.</p>
+        </div>
+        {% endif %}
     </div>
-    {% endwith %}
-    {% endfor %}
+{% endblock %}
 
-    {% else %}
-    <div class="empty-state">
-        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
-        <p style="font-weight: 600; font-size: 1rem;">No attendance data recorded yet.</p>
-        <p style="font-size: 0.875rem; margin-top: 0.25rem;">Attendance is automatically tracked when students join and leave.</p>
-    </div>
-    {% endif %}
-</div>
-</div>
-
+{% block session_extra_js %}
 <script>
 (function() {
     var isExpanded = false;
@@ -272,7 +350,6 @@
         var panels = document.querySelectorAll('.sessions-panel');
         var openPanels = document.querySelectorAll('.sessions-panel.open');
         var btn = document.getElementById('expandAllBtn');
-        
         if (!btn) return;
 
         if (openPanels.length === panels.length && panels.length > 0) {
@@ -287,13 +364,13 @@
     window.toggleExpandAll = function() {
         var panels = document.querySelectorAll('.sessions-panel');
         var btn = document.getElementById('expandAllBtn');
-        
+
         if (!isExpanded) {
-            panels.forEach(p => p.classList.add('open'));
+            panels.forEach(function(p) { p.classList.add('open'); });
             isExpanded = true;
             if (btn) btn.textContent = 'Collapse All';
         } else {
-            panels.forEach(p => p.classList.remove('open'));
+            panels.forEach(function(p) { p.classList.remove('open'); });
             isExpanded = false;
             if (btn) btn.textContent = 'Expand All';
         }
