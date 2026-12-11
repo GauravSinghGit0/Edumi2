@@ -22,6 +22,12 @@ class Camera(models.Model):
     username = models.CharField(max_length=100, blank=True)
     password = models.CharField(max_length=100, blank=True)
     stream_path = models.CharField(max_length=200, blank=True)
+    nuc_id = models.CharField(
+        max_length=64,
+        blank=True,
+        default='',
+        help_text='Optional Intel NUC client ID (leave blank to auto-select any connected NUC client)',
+    )
     livekit_room = models.CharField(max_length=100, blank=True) # Linked LiveKit room
     is_live = models.BooleanField(default=False)
     live_teacher = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='live_cameras')

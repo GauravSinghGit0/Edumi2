@@ -344,7 +344,9 @@ def check_camera_gateway(timeout: float = 2.0) -> dict:
     Checks Camera Gateway service (port 8008) and streaming camera fleet.
     """
     from cameras.models import Camera
+    from cameras.nuc_bridge import list_connected_nucs
 
+    connected_nucs = list_connected_nucs()
     camera_url = getattr(settings, 'CAMERA_SERVICE_URL', 'http://localhost:8008')
     parsed = urllib.parse.urlparse(camera_url)
     host = parsed.hostname or '127.0.0.1'
@@ -359,7 +361,12 @@ def check_camera_gateway(timeout: float = 2.0) -> dict:
     except Exception:
         total_cameras = online_cameras = offline_cameras = 0
 
-    if is_open:
+    if connected_nucs:
+        status = 'operational'
+        badge = f'{len(connected_nucs)} NUC Client(s)'
+        nuc_ids = ', '.join(n['nuc_id'] for n in connected_nucs[:5])
+        desc = f'Outbound NUC client(s) connected ({nuc_ids}). Fleet: {online_cameras}/{total_cameras} online.'
+    elif is_open:
         status = 'operational'
         badge = 'Port 8008 OK'
         desc = f'Camera service proxy connected ({latency_ms}ms). Fleet: {online_cameras}/{total_cameras} online.'
@@ -385,7 +392,8 @@ def check_camera_gateway(timeout: float = 2.0) -> dict:
         'description': desc,
         'details': {
             'endpoint': f'{host}:{port}',
-            'gateway_reachable': is_open,
+            'gateway_reachable': is_open or bool(connected_nucs),
+            'connected_nucs': [n['nuc_id'] for n in connected_nucs],
             'total_cameras': total_cameras,
             'online_cameras': online_cameras,
             'offline_cameras': offline_cameras

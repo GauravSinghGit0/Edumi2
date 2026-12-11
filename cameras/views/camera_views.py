@@ -368,7 +368,7 @@ def camera_feed(request, camera_id):
         return JsonResponse({"error": "Permission denied"}, status=403)
 
     if camera.camera_type in ("ip_webcam", "droidcam"):
-        return _http_mjpeg_feed(camera)
+        return _http_mjpeg_feed(camera, request=request)
 
     return _rtsp_feed(request, camera)
 
@@ -377,7 +377,7 @@ def camera_feed(request, camera_id):
 # HTTP MJPEG feed (IP Webcam + DroidCam)
 # ---------------------------------------------------------------------------
 
-def _http_mjpeg_feed(camera):
+def _http_mjpeg_feed(camera, request=None):
     """
     Directly proxy the phone's HTTP MJPEG or JPEG stream.
     Tries every known URL path in order; saves the working one for next time.
@@ -394,15 +394,15 @@ def _http_mjpeg_feed(camera):
 
     for path in candidates:
         url = f"{base}{path}"
-        resp = _try_http_stream(camera, url, base, path)
+        resp = _try_http_stream(camera, url, base, path, request=request)
         if resp is not None:
             return resp
 
     logger.warning(f"HTTP camera {camera.id} unreachable at {base}")
-    return _offline_frame(camera)
+    return _offline_frame(camera, request=request)
 
 
-def _try_http_stream(camera, url, base, path):
+def _try_http_stream(camera, url, base, path, request=None):
     """
     Attempt to open url as MJPEG or JPEG stream.
     Returns a StreamingHttpResponse on success, None on failure.
@@ -428,6 +428,8 @@ def _try_http_stream(camera, url, base, path):
             except Exception:
                 pass
 
+        from .service_client import make_streaming_response
+
         # Single JPEG endpoint → wrap in a looping MJPEG boundary stream
         if "multipart" not in ct:
             upstream.close()
@@ -443,15 +445,16 @@ def _try_http_stream(camera, url, base, path):
                         break
                     time.sleep(0.08)          # ~12 fps
 
-            response = StreamingHttpResponse(
-                _jpeg_loop(),
+            return make_streaming_response(
+                _jpeg_loop,
                 content_type="multipart/x-mixed-replace; boundary=frame",
+                request=request,
             )
         else:
             # True MJPEG stream — pass chunks straight through
             def _mjpeg_pass():
                 try:
-                    for chunk in upstream.iter_content(chunk_size=4096):
+                    for chunk in upstream.iter_content(chunk_size=1024):
                         if chunk:
                             yield chunk
                 except Exception:
@@ -459,13 +462,7 @@ def _try_http_stream(camera, url, base, path):
                 finally:
                     upstream.close()
 
-            response = StreamingHttpResponse(_mjpeg_pass(), content_type=ct)
-
-        response["Cache-Control"]    = "no-cache, no-store, must-revalidate"
-        response["Pragma"]           = "no-cache"
-        response["Expires"]          = "0"
-        response["X-Accel-Buffering"] = "no"
-        return response
+            return make_streaming_response(_mjpeg_pass, content_type=ct, request=request)
 
     except (req_lib.exceptions.ConnectionError, req_lib.exceptions.Timeout):
         return None
@@ -479,62 +476,31 @@ def _try_http_stream(camera, url, base, path):
 # ---------------------------------------------------------------------------
 
 def _rtsp_feed(request, camera):
-    from django.conf import settings
+    from .service_client import proxy_camera_feed, make_streaming_response
 
-    quality     = request.GET.get("q", "med")
-    camera_svc  = getattr(settings, "CAMERA_SERVICE_URL", "http://localhost:8008")
-    feed_url    = f"{camera_svc}/cameras/{camera.id}/feed/?q={quality}"
+    quality = request.GET.get("q", "med")
+    remote_resp = proxy_camera_feed(camera, quality=quality, request=request)
+    if remote_resp is not None:
+        return remote_resp
 
-    headers = {
-        "X-Camera-Service-Secret": getattr(settings, "CAMERA_SERVICE_SECRET", ""),
-    }
-
-    try:
-        upstream = req_lib.get(feed_url, headers=headers, stream=True, timeout=10, verify=False)
-        ct = upstream.headers.get("Content-Type", "multipart/x-mixed-replace; boundary=frame")
-
-        def _stream():
-            try:
-                for chunk in upstream.iter_content(chunk_size=8192):
-                    if chunk:
-                        yield chunk
-            except Exception:
-                pass
-            finally:
-                upstream.close()
-
-        resp = StreamingHttpResponse(_stream(), content_type=ct)
-        resp["Cache-Control"]     = "no-cache, no-store, must-revalidate"
-        resp["Pragma"]            = "no-cache"
-        resp["Expires"]           = "0"
-        resp["X-Accel-Buffering"] = "no"
-        return resp
-
-    except req_lib.exceptions.ConnectionError:
-        logger.warning(f"Camera service offline — using in-process streamer for camera {camera.id}")
-        from .streaming_views import camera_manager, _generate_frames
-        qmap = {"4k": "4k", "high": "high", "1080p": "high", "720p": "med", "480p": "med", "360p": "low"}
-        q    = qmap.get(quality, "med")
-        url  = camera.get_full_rtsp_url()
-        streamer = camera_manager.get_streamer(camera.id, url)
-        resp = StreamingHttpResponse(
-            _generate_frames(streamer, camera, url, q, camera.id),
-            content_type="multipart/x-mixed-replace; boundary=frame",
-        )
-        resp["Cache-Control"]     = "no-cache, no-store, must-revalidate"
-        resp["X-Accel-Buffering"] = "no"
-        return resp
-
-    except Exception as exc:
-        logger.error(f"_rtsp_feed error for camera {camera.id}: {exc}")
-        return JsonResponse({"error": str(exc)}, status=500)
+    logger.warning(f"NUC client / camera service offline — using in-process streamer for camera {camera.id}")
+    from .streaming_views import camera_manager, _generate_frames
+    qmap = {"4k": "4k", "high": "high", "1080p": "high", "720p": "med", "480p": "med", "360p": "low"}
+    q    = qmap.get(quality, "med")
+    url  = camera.get_full_rtsp_url()
+    streamer = camera_manager.get_streamer(camera.id, url)
+    return make_streaming_response(
+        lambda: _generate_frames(streamer, camera, url, q, camera.id),
+        content_type="multipart/x-mixed-replace; boundary=frame",
+        request=request,
+    )
 
 
 # ---------------------------------------------------------------------------
 # Offline placeholder frame (shown when camera is unreachable)
 # ---------------------------------------------------------------------------
 
-def _offline_frame(camera):
+def _offline_frame(camera, request=None):
     """Loop a single JPEG error frame so the <img> tag always shows something."""
     h, w = 480, 640
     img  = np.zeros((h, w, 3), dtype=np.uint8)
@@ -560,9 +526,8 @@ def _offline_frame(camera):
             yield hdr + data + b"\r\n"
             time.sleep(2)
 
-    resp = StreamingHttpResponse(_loop(), content_type="multipart/x-mixed-replace; boundary=frame")
-    resp["Cache-Control"] = "no-cache"
-    return resp
+    from .service_client import make_streaming_response
+    return make_streaming_response(_loop, content_type="multipart/x-mixed-replace; boundary=frame", request=request)
 
 
 # ===========================================================================
@@ -586,16 +551,17 @@ def test_camera(request, camera_id):
             camera_obj=camera,
         )
 
-    # RTSP — try camera service, then local OpenCV
+    # RTSP — try connected NUC client / camera service, then local OpenCV
     try:
-        from django.conf import settings
-        svc = getattr(settings, "CAMERA_SERVICE_URL", "http://localhost:8008")
-        headers = {"X-Camera-Service-Secret": getattr(settings, "CAMERA_SERVICE_SECRET", "")}
-        r   = req_lib.get(f"{svc}/cameras/{camera_id}/test/", headers=headers, timeout=20, verify=False)
-        if r.status_code == 200:
-            return JsonResponse(r.json())
-    except req_lib.exceptions.ConnectionError:
-        pass
+        from .service_client import call_nuc_or_http
+        res = call_nuc_or_http(
+            action='test_camera',
+            http_path=f'/cameras/{camera_id}/test/',
+            camera=camera,
+            timeout=20.0,
+        )
+        if res is not None and res[0] == 200:
+            return JsonResponse(res[1])
     except Exception as exc:
         logger.warning(f"Camera service test failed: {exc}")
 
@@ -652,10 +618,23 @@ def probe_camera(request):
 
 
 def _probe_rtsp(ip, port):
-    """Quick OpenCV probe for RTSP (no DB changes)."""
+    """Probe RTSP via connected NUC client first, falling back to local OpenCV."""
+    url = f"rtsp://{ip}:{port}/stream"
+    try:
+        from .service_client import call_nuc_or_http
+        res = call_nuc_or_http(
+            action='probe_rtsp',
+            http_path='/cameras/probe/',
+            stream_url=url,
+            timeout=12.0,
+        )
+        if res is not None and res[0] == 200:
+            return JsonResponse(res[1])
+    except Exception:
+        pass
+
     results = []
     for transport in ("tcp", "udp"):
-        url = f"rtsp://{ip}:{port}/stream"
         os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = f"rtsp_transport;{transport}"
         cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
         cap.set(cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 5000)

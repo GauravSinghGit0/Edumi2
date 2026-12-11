@@ -11,7 +11,7 @@ import cv2
 from asgiref.sync import sync_to_async
 from django.http import StreamingHttpResponse, JsonResponse
 
-from .streamer import camera_manager
+from .streamer import camera_manager, probe_rtsp_stream
 
 logger = logging.getLogger('camera_api')
 
@@ -69,22 +69,7 @@ def test_camera(request, camera_id):
         from cameras.models import Camera
         camera = Camera.objects.get(id=camera_id)
         full_url = camera.get_full_rtsp_url()
-        results = []
-
-        for transport in ['tcp', 'udp']:
-            os.environ['OPENCV_FFMPEG_CAPTURE_OPTIONS'] = f'rtsp_transport;{transport}'
-            cap = cv2.VideoCapture(full_url, cv2.CAP_FFMPEG)
-            cap.set(cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 10000)
-            if cap.isOpened():
-                ret, frame = cap.read()
-                status = ('success' if ret and frame is not None else 'opened_but_no_frame')
-                entry = {'method': f'OpenCV {transport.upper()}', 'status': status}
-                if ret and frame is not None:
-                    entry['frame_size'] = f"{frame.shape[1]}x{frame.shape[0]}"
-                results.append(entry)
-            else:
-                results.append({'method': f'OpenCV {transport.upper()}', 'status': 'failed_to_open'})
-            cap.release()
+        results = probe_rtsp_stream(full_url, timeout_ms=10000)
 
         success_methods = [r for r in results if r['status'] == 'success']
         return JsonResponse({

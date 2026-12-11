@@ -28,13 +28,11 @@ def head_count_dashboard(request):
     rtsp_cameras = base_cameras.filter(camera_type='rtsp')
     mobile_cameras = base_cameras.exclude(camera_type='rtsp')
 
-    # PROXIED: Get active sessions from the dedicated camera service
+    # PROXIED: Get active sessions from connected NUC clients or local :8008
     active_sessions = {}
     try:
-        service_url = 'http://localhost:8003/head-count/active-sessions/'
-        response = requests.get(service_url, timeout=2)
-        if response.status_code == 200:
-            active_sessions = response.json().get('active_sessions', {})
+        from .service_client import get_all_active_headcount_sessions
+        active_sessions = get_all_active_headcount_sessions()
     except Exception as e:
         logger.error(f"Failed to fetch active headcount sessions from service: {e}")
 
@@ -71,9 +69,19 @@ def _proxy_head_count_command(request, camera_type, camera_id, action, params=No
         return JsonResponse({'error': 'Permission denied: instructor or admin camera access required.'}, status=403)
 
     try:
-        service_url = f'http://localhost:8003/head-count/{action}/{camera_type}/{camera_id}/'
-        response = requests.get(service_url, params=params, timeout=10)
-        return JsonResponse(response.json(), status=response.status_code)
+        from .service_client import call_nuc_or_http
+        res = call_nuc_or_http(
+            action='start_headcount' if action == 'start' else 'stop_headcount',
+            http_path=f'/head-count/{action}/{camera_type}/{camera_id}/',
+            camera=camera,
+            payload=params or {},
+            http_params=params,
+            camera_type=camera_type,
+            timeout=10.0,
+        )
+        if res is not None:
+            return JsonResponse(res[1], status=res[0])
+        return JsonResponse({'error': 'No NUC client or camera service reachable.'}, status=503)
     except Exception as e:
         return JsonResponse({'error': f'Camera service error: {str(e)}'}, status=500)
 
@@ -240,6 +248,22 @@ def head_count_api(request, camera_type, camera_id):
 
     if not can_view_camera(request.user, camera):
         return JsonResponse({'error': 'Permission denied'}, status=403)
+
+    try:
+        from .service_client import call_nuc_or_http
+        res = call_nuc_or_http(
+            action='headcount_status',
+            http_path=f'/head-count/status/{camera_type}/{camera_id}/',
+            camera=camera,
+            camera_type=camera_type,
+            timeout=2.0,
+        )
+        if res is not None and res[0] == 200:
+            data = res[1]
+            if data.get('is_active'):
+                return JsonResponse(data)
+    except Exception:
+        pass
 
     current_count = head_count_manager.get_current_count(camera_type, camera_id)
     is_active = head_count_manager.is_session_active(camera_type, camera_id)

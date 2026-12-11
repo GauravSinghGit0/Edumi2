@@ -59,6 +59,7 @@ from .head_count_views import (
     head_count_report,
     export_head_count_csv,
 )
+from .internal_views import internal_nuc_list
 
 __all__ = [
     # Utils
@@ -126,4 +127,5 @@ __all__ = [
     'head_count_api',
     'head_count_report',
     'export_head_count_csv',
+    'internal_nuc_list',
 ]

@@ -104,15 +104,39 @@ def teacher_control_room(request, camera_id):
 
 @login_required
 def update_zoom(request, camera_id):
-    """Update digital zoom level for a streaming camera."""
+    """Update digital zoom level for a streaming camera (delegates to connected NUC client first)."""
     camera = get_object_or_404(Camera, id=camera_id)
     if not camera.has_permission(request.user):
         return JsonResponse({'status': 'error', 'message': 'Permission denied'}, status=403)
 
+    level = request.GET.get('level', 1.0)
+    x = request.GET.get('x')
+    y = request.GET.get('y')
+
+    try:
+        from .service_client import call_nuc_or_http
+        params = {'level': level}
+        if x is not None:
+            params['x'] = x
+        if y is not None:
+            params['y'] = y
+        res = call_nuc_or_http(
+            action='set_zoom',
+            http_path=f'/cameras/{camera.id}/zoom/',
+            camera=camera,
+            payload=params,
+            http_params=params,
+            timeout=5.0,
+        )
+        if res is not None and res[0] == 200:
+            return JsonResponse(res[1])
+    except Exception:
+        pass
+
     try:
         full_url = camera.get_full_rtsp_url()
         streamer = camera_manager.get_streamer(camera.id, full_url)
-        if streamer.set_zoom(request.GET.get('level', 1.0), request.GET.get('x'), request.GET.get('y')):
+        if streamer.set_zoom(level, x, y):
             return JsonResponse({'status': 'success', 'zoom': streamer.zoom_level,
                                  'x': streamer.zoom_center_x, 'y': streamer.zoom_center_y})
         return JsonResponse({'status': 'error', 'message': 'Invalid zoom level'}, status=400)
@@ -321,30 +345,28 @@ def stop_camera_recording(request, camera_id):
 
 @login_required
 def camera_feed_proxy(request, camera_id):
-    """Stream adaptive-bitrate MJPEG feed directly from our camera manager."""
+    """Stream adaptive-bitrate MJPEG feed via connected NUC client with in-process fallback."""
     quality = request.GET.get('q', 'med')
-    # Map quality param names to internal keys
     quality_map = {'4k': '4k', 'high': 'high', '1080p': 'high', '720p': 'med', '480p': 'med', '360p': 'low'}
     quality = quality_map.get(quality, quality)
 
     try:
         camera = get_object_or_404(Camera, id=camera_id)
-        # Admins can always view; teachers need permission; others need is_live
         if not can_view_camera(request.user, camera):
             return JsonResponse({'status': 'error', 'message': 'Permission denied'}, status=403)
 
+        from .service_client import proxy_camera_feed, make_streaming_response
+        remote_resp = proxy_camera_feed(camera, quality=quality, request=request)
+        if remote_resp is not None:
+            return remote_resp
+
         full_url = camera.get_full_rtsp_url()
-        # force_restart if URL changed or streamer is stale
         streamer = camera_manager.get_streamer(camera.id, full_url)
-        response = StreamingHttpResponse(
-            _generate_frames(streamer, camera, full_url, quality, camera_id),
+        return make_streaming_response(
+            lambda: _generate_frames(streamer, camera, full_url, quality, camera_id),
             content_type='multipart/x-mixed-replace; boundary=frame',
+            request=request,
         )
-        response['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-        response['Pragma'] = 'no-cache'
-        response['Expires'] = '0'
-        response['X-Accel-Buffering'] = 'no'
-        return response
     except Exception as e:
         logger.error(f"Camera {camera_id} feed error: {e}")
         return JsonResponse({'error': 'Camera not found'}, status=404)
@@ -352,11 +374,21 @@ def camera_feed_proxy(request, camera_id):
 
 @login_required
 def clear_stream_cache(request, camera_id):
-    """Admin endpoint to force-restart a stale camera streamer."""
+    """Admin endpoint to force-restart a stale camera streamer (NUC + local)."""
     if not is_admin(request.user):
         return JsonResponse({'status': 'error', 'message': 'Permission denied'}, status=403)
     try:
         camera = get_object_or_404(Camera, id=camera_id)
+        try:
+            from .service_client import call_nuc_or_http
+            call_nuc_or_http(
+                action='clear_cache',
+                http_path=f'/cameras/{camera.id}/clear-cache/',
+                camera=camera,
+                timeout=5.0,
+            )
+        except Exception:
+            pass
         full_url = camera.get_full_rtsp_url()
         camera_manager.get_streamer(camera.id, full_url, force_restart=True)
         return JsonResponse({'status': 'success', 'message': f'Stream cache cleared for camera {camera_id}'})

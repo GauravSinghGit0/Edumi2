@@ -26,14 +26,27 @@ class HeadDetector:
     """
     
     def __init__(self):
-        # Initialize HOG descriptor for person detection
-        self.hog = cv2.HOGDescriptor()
-        self.hog.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
-        
+        # Initialize HOG descriptor for person detection (guarded for OpenCV 5 compatibility)
+        self.hog = None
+        if hasattr(cv2, 'HOGDescriptor'):
+            try:
+                self.hog = cv2.HOGDescriptor()
+                self.hog.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
+            except Exception as exc:
+                logger.warning(f"HOGDescriptor unavailable: {exc}")
+                self.hog = None
+
         # Load Haar Cascades with fallback
-        self.face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
-        self.profile_face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_profileface.xml')
-        self.upper_body_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_upperbody.xml')
+        self.face_cascade = None
+        self.profile_face_cascade = None
+        self.upper_body_cascade = None
+        if hasattr(cv2, 'CascadeClassifier') and hasattr(cv2, 'data'):
+            try:
+                self.face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+                self.profile_face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_profileface.xml')
+                self.upper_body_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_upperbody.xml')
+            except Exception as exc:
+                logger.warning(f"CascadeClassifier unavailable: {exc}")
         
         # Try to load a specialized head cascade if it exists, otherwise use upper body as proxy
         # Note: We'll rely on upper body and faces as primary head proxies in classroom settings

@@ -408,3 +408,23 @@ class CameraManager:
 
 
 camera_manager = CameraManager()
+
+
+def probe_rtsp_stream(full_url: str, timeout_ms: int = 10000) -> list:
+    """Test RTSP/HTTP stream connectivity over TCP and UDP using OpenCV."""
+    results = []
+    for transport in ('tcp', 'udp'):
+        os.environ['OPENCV_FFMPEG_CAPTURE_OPTIONS'] = f'rtsp_transport;{transport}'
+        cap = cv2.VideoCapture(full_url, cv2.CAP_FFMPEG)
+        cap.set(cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, timeout_ms)
+        if cap.isOpened():
+            ret, frame = cap.read()
+            status = 'success' if (ret and frame is not None) else 'opened_but_no_frame'
+            entry = {'method': f'OpenCV {transport.upper()}', 'status': status}
+            if ret and frame is not None:
+                entry['frame_size'] = f"{frame.shape[1]}x{frame.shape[0]}"
+            results.append(entry)
+        else:
+            results.append({'method': f'OpenCV {transport.upper()}', 'status': 'failed_to_open'})
+        cap.release()
+    return results
